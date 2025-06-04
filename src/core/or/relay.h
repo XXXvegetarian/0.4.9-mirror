@@ -129,8 +129,8 @@ STATIC int connected_cell_parse(const relay_msg_t *msg, tor_addr_t *addr_out,
                                 int *ttl_out);
 /** An address-and-ttl tuple as yielded by resolved_cell_parse */
 typedef struct address_ttl_t {
-  tor_addr_t addr;
   char *hostname;
+  tor_addr_t addr;
   int ttl;
 } address_ttl_t;
 STATIC void address_ttl_free_(address_ttl_t *addr);

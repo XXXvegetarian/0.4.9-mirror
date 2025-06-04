@@ -12,21 +12,21 @@
 #define NETINFO_ADDR_TYPE_IPV6 6
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_NETINFO_ADDR)
 struct netinfo_addr_st {
-  uint8_t addr_type;
-  uint8_t len;
   uint32_t addr_ipv4;
   uint8_t addr_ipv6[16];
+  uint8_t addr_type;
+  uint8_t len;
   uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct netinfo_addr_st netinfo_addr_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_NETINFO_CELL)
 struct netinfo_cell_st {
-  uint32_t timestamp;
   struct netinfo_addr_st *other_addr;
+  uint32_t timestamp;
   uint8_t n_my_addrs;
-  TRUNNEL_DYNARRAY_HEAD(, struct netinfo_addr_st *) my_addrs;
   uint8_t trunnel_error_code_;
+  TRUNNEL_DYNARRAY_HEAD(, struct netinfo_addr_st *) my_addrs;
 };
 #endif
 typedef struct netinfo_cell_st netinfo_cell_t;

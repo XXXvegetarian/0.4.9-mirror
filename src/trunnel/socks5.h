@@ -18,8 +18,8 @@
 #define ATYPE_DOMAINNAME 3
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_DOMAINNAME)
 struct domainname_st {
-  uint8_t len;
   trunnel_string_t name;
+  uint8_t len;
   uint8_t trunnel_error_code_;
 };
 #endif
@@ -48,20 +48,20 @@ struct socks4_server_reply_st {
 typedef struct socks4_server_reply_st socks4_server_reply_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_SOCKS5_CLIENT_USERPASS_AUTH)
 struct socks5_client_userpass_auth_st {
-  uint8_t version;
-  uint8_t username_len;
   trunnel_string_t username;
-  uint8_t passwd_len;
   trunnel_string_t passwd;
+  uint8_t username_len;
+  uint8_t passwd_len;
+  uint8_t version;
   uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct socks5_client_userpass_auth_st socks5_client_userpass_auth_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_SOCKS5_CLIENT_VERSION)
 struct socks5_client_version_st {
+  TRUNNEL_DYNARRAY_HEAD(, uint8_t) methods;
   uint8_t version;
   uint8_t n_methods;
-  TRUNNEL_DYNARRAY_HEAD(, uint8_t) methods;
   uint8_t trunnel_error_code_;
 };
 #endif

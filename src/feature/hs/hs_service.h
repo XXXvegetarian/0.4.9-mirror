@@ -73,6 +73,12 @@ typedef struct hs_service_intro_point_t {
    * object legacy flag is set. */
   uint8_t legacy_key_digest[DIGEST_LEN];
 
+  /** The amount of circuit creation we've made to this intro point. This is
+ * incremented every time we do a circuit relaunch on this intro point which
+ * is triggered when the circuit dies but the node is still in the
+ * consensus. After MAX_INTRO_POINT_CIRCUIT_RETRIES, we give up on it. */
+  uint32_t circuit_retries;
+
   /** Amount of INTRODUCE2 cell accepted from this intro point. */
   uint64_t introduce2_count;
 
@@ -81,12 +87,6 @@ typedef struct hs_service_intro_point_t {
 
   /** The time at which this intro point should expire and stop being used. */
   time_t time_to_expire;
-
-  /** The amount of circuit creation we've made to this intro point. This is
-   * incremented every time we do a circuit relaunch on this intro point which
-   * is triggered when the circuit dies but the node is still in the
-   * consensus. After MAX_INTRO_POINT_CIRCUIT_RETRIES, we give up on it. */
-  uint32_t circuit_retries;
 
   /** Replay cache recording the encrypted part of an INTRODUCE2 cell that the
    * circuit associated with this intro point has received. This is used to

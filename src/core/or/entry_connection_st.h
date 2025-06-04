@@ -39,11 +39,6 @@ struct entry_connection_t {
      socks_version.  SocksAuth is socks_request->username/password.
      DestAddr is in socks_request->address. */
 
-  /** Number of times we've reassigned this application connection to
-   * a new circuit. We keep track because the timeout is longer if we've
-   * already retried several times. */
-  uint8_t num_socks_retries;
-
   /** For AP connections only: buffer for data that we have sent
    * optimistically, which we might need to re-send if we have to
    * retry this connection. */
@@ -60,9 +55,14 @@ struct entry_connection_t {
 #define DEBUGGING_17659
 
 #ifdef DEBUGGING_17659
-  uint16_t marked_pending_circ_line;
   const char *marked_pending_circ_file;
+  uint16_t marked_pending_circ_line;
 #endif
+
+  /** Number of times we've reassigned this application connection to
+   * a new circuit. We keep track because the timeout is longer if we've
+   * already retried several times. */
+  uint8_t num_socks_retries;
 
 #define NUM_CIRCUITS_LAUNCHED_THRESHOLD 10
   /** Number of times we've launched a circuit to handle this stream. If

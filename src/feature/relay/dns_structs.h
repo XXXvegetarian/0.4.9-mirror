@@ -94,10 +94,10 @@ typedef struct cached_resolve_t {
   uint32_t ttl_ipv4; /**< What TTL did the nameserver tell us? */
   uint32_t ttl_ipv6; /**< What TTL did the nameserver tell us? */
   uint32_t ttl_hostname; /**< What TTL did the nameserver tell us? */
-  /** Connections that want to know when we get an answer for this resolve. */
-  pending_connection_t *pending_connections;
   /** Position of this element in the heap*/
   int minheap_idx;
+  /** Connections that want to know when we get an answer for this resolve. */
+  pending_connection_t *pending_connections;
 } cached_resolve_t;
 
 #endif /* !defined(TOR_DNS_STRUCTS_H) */

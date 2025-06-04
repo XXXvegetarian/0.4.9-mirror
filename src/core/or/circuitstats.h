@@ -188,10 +188,10 @@ struct circuit_build_times_t {
   time_t last_circ_at;
   /** "Minimum" value of our pareto distribution (actually mode) */
   build_time_t Xm;
-  /** alpha exponent for pareto dist. */
-  double alpha;
   /** Have we computed a timeout? */
   int have_computed_timeout;
+  /** alpha exponent for pareto dist. */
+  double alpha;
   /** The exact value for that timeout in milliseconds. Stored as a double
    * to maintain precision from calculations to and from quantile value. */
   double timeout_ms;

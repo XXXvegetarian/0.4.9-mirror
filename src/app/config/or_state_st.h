@@ -19,7 +19,6 @@ struct config_suite_t;
 
 /** Persistent state for an onion router, as saved to disk. */
 struct or_state_t {
-  uint32_t magic_;
   /** The time at which we next plan to write the state to the disk.  Equal to
    * TIME_MAX if there are no saveable changes, 0 if there are changes that
    * should be saved right away. */
@@ -43,6 +42,8 @@ struct or_state_t {
 
   struct config_line_t *TransportProxies;
 
+  uint32_t magic_;
+
   /** These fields hold information on the history of bandwidth usage for
    * servers.  The "Ends" fields hold the time when we last updated the
    * bandwidth usage. The "Interval" fields hold the granularity, in seconds,
@@ -51,28 +52,28 @@ struct or_state_t {
    * interval. The "Maxima" list holds decimal strings describing the highest
    * rate achieved during the interval.
    */
-  time_t      BWHistoryReadEnds;
   int         BWHistoryReadInterval;
+  int         BWHistoryWriteInterval;
+  int         BWHistoryIPv6ReadInterval;
+  int         BWHistoryIPv6WriteInterval;
+  int         BWHistoryDirReadInterval;
+  int         BWHistoryDirWriteInterval;
+  time_t      BWHistoryReadEnds;
   struct smartlist_t *BWHistoryReadValues;
   struct smartlist_t *BWHistoryReadMaxima;
   time_t      BWHistoryWriteEnds;
-  int         BWHistoryWriteInterval;
   struct smartlist_t *BWHistoryWriteValues;
   struct smartlist_t *BWHistoryWriteMaxima;
   time_t      BWHistoryIPv6ReadEnds;
-  int         BWHistoryIPv6ReadInterval;
   struct smartlist_t *BWHistoryIPv6ReadValues;
   struct smartlist_t *BWHistoryIPv6ReadMaxima;
   time_t      BWHistoryIPv6WriteEnds;
-  int         BWHistoryIPv6WriteInterval;
   struct smartlist_t *BWHistoryIPv6WriteValues;
   struct smartlist_t *BWHistoryIPv6WriteMaxima;
   time_t      BWHistoryDirReadEnds;
-  int         BWHistoryDirReadInterval;
   struct smartlist_t *BWHistoryDirReadValues;
   struct smartlist_t *BWHistoryDirReadMaxima;
   time_t      BWHistoryDirWriteEnds;
-  int         BWHistoryDirWriteInterval;
   struct smartlist_t *BWHistoryDirWriteValues;
   struct smartlist_t *BWHistoryDirWriteMaxima;
 

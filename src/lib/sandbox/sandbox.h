@@ -62,13 +62,13 @@ typedef struct smp_param_t {
   /** syscall associated with parameter. */
   int syscall;
 
+  /**  parameter flag (0 = not protected, 1 = protected). */
+  int prot;
+
   /** parameter value. */
   char *value;
   /** parameter value, second argument. */
   char *value2;
-
-  /**  parameter flag (0 = not protected, 1 = protected). */
-  int prot;
 } smp_param_t;
 
 /**

@@ -54,8 +54,6 @@ struct cell_ewma_t {
 };
 
 struct ewma_policy_data_t {
-  circuitmux_policy_data_t base_;
-
   /**
    * Priority queue of cell_ewma_t for circuits with queued cells waiting
    * for room to free up on the channel that owns this circuitmux.  Kept
@@ -63,6 +61,8 @@ struct ewma_policy_data_t {
    * in or_connection_t before that.
    */
   smartlist_t *active_circuit_pqueue;
+
+  circuitmux_policy_data_t base_;
 
   /**
    * The tick on which the cell_ewma_ts in active_circuit_pqueue last had

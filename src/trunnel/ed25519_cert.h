@@ -16,9 +16,9 @@
 #define LS_ED25519_ID 3
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_CREATE2_CELL_BODY)
 struct create2_cell_body_st {
+  TRUNNEL_DYNARRAY_HEAD(, uint8_t) handshake_data;
   uint16_t handshake_type;
   uint16_t handshake_len;
-  TRUNNEL_DYNARRAY_HEAD(, uint8_t) handshake_data;
   uint8_t trunnel_error_code_;
 };
 #endif
@@ -28,9 +28,9 @@ struct ed25519_cert_extension_st {
   uint16_t ext_length;
   uint8_t ext_type;
   uint8_t ext_flags;
+  uint8_t trunnel_error_code_;
   uint8_t un_signing_key[32];
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) un_unparsed;
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct ed25519_cert_extension_st ed25519_cert_extension_t;
@@ -65,27 +65,27 @@ struct ed25519_cert_st {
   uint8_t cert_type;
   uint32_t exp_field;
   uint8_t cert_key_type;
-  uint8_t certified_key[32];
   uint8_t n_extensions;
+  uint8_t trunnel_error_code_;
+  uint8_t certified_key[32];
   TRUNNEL_DYNARRAY_HEAD(, struct ed25519_cert_extension_st *) ext;
   uint8_t signature[64];
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct ed25519_cert_st ed25519_cert_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_EXTEND2_CELL_BODY)
 struct extend2_cell_body_st {
-  uint8_t n_spec;
   TRUNNEL_DYNARRAY_HEAD(, struct link_specifier_st *) ls;
   struct create2_cell_body_st *create2;
+  uint8_t n_spec;
   uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct extend2_cell_body_st extend2_cell_body_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_LINK_SPECIFIER_LIST)
 struct link_specifier_list_st {
-  uint8_t n_spec;
   TRUNNEL_DYNARRAY_HEAD(, struct link_specifier_st *) spec;
+  uint8_t n_spec;
   uint8_t trunnel_error_code_;
 };
 #endif

@@ -17,8 +17,8 @@ struct xoff_cell_st {
 typedef struct xoff_cell_st xoff_cell_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_XON_CELL)
 struct xon_cell_st {
-  uint8_t version;
   uint32_t kbps_ewma;
+  uint8_t version;
   uint8_t trunnel_error_code_;
 };
 #endif

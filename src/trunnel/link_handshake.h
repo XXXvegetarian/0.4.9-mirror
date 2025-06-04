@@ -37,17 +37,17 @@ typedef struct auth1_st auth1_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_AUTH_CHALLENGE_CELL)
 struct auth_challenge_cell_st {
   uint8_t challenge[32];
-  uint16_t n_methods;
   TRUNNEL_DYNARRAY_HEAD(, uint16_t) methods;
+  uint16_t n_methods;
   uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct auth_challenge_cell_st auth_challenge_cell_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_CERTS_CELL_CERT)
 struct certs_cell_cert_st {
-  uint8_t cert_type;
-  uint16_t cert_len;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) body;
+  uint16_t cert_len;
+  uint8_t cert_type;
   uint8_t trunnel_error_code_;
 };
 #endif
@@ -55,18 +55,18 @@ typedef struct certs_cell_cert_st certs_cell_cert_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_RSA_ED_CROSSCERT)
 struct rsa_ed_crosscert_st {
   uint8_t ed_key[32];
-  uint32_t expiration;
   const uint8_t *end_of_signed;
-  uint8_t sig_len;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) sig;
+  uint32_t expiration;
+  uint8_t sig_len;
   uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct rsa_ed_crosscert_st rsa_ed_crosscert_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_CERTS_CELL)
 struct certs_cell_st {
-  uint8_t n_certs;
   TRUNNEL_DYNARRAY_HEAD(, struct certs_cell_cert_st *) certs;
+  uint8_t n_certs;
   uint8_t trunnel_error_code_;
 };
 #endif

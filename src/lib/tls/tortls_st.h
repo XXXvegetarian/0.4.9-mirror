@@ -39,9 +39,9 @@ struct tor_tls_context_t {
  * accessed from within tortls.c.
  */
 struct tor_tls_t {
-  uint32_t magic;
   tor_tls_context_t *context; /** A link to the context object for this tls. */
   tor_tls_impl_t *ssl; /**< An OpenSSL SSL object or NSS PRFileDesc. */
+  uint32_t magic;
   tor_socket_t socket; /**< The underlying file descriptor for this TLS
                         * connection. */
   char *address; /**< An address to log when describing this connection. */

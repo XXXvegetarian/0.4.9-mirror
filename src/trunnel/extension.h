@@ -12,15 +12,15 @@
 struct trn_extension_field_st {
   uint8_t field_type;
   uint8_t field_len;
-  TRUNNEL_DYNARRAY_HEAD(, uint8_t) field;
   uint8_t trunnel_error_code_;
+  TRUNNEL_DYNARRAY_HEAD(, uint8_t) field;
 };
 #endif
 typedef struct trn_extension_field_st trn_extension_field_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_EXTENSION)
 struct trn_extension_st {
-  uint8_t num;
   TRUNNEL_DYNARRAY_HEAD(, struct trn_extension_field_st *) fields;
+  uint8_t num;
   uint8_t trunnel_error_code_;
 };
 #endif

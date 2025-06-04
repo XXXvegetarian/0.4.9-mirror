@@ -12,9 +12,9 @@
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_SENDME_CELL)
 struct sendme_cell_st {
   uint8_t version;
+  uint8_t trunnel_error_code_;
   uint16_t data_len;
   uint8_t data_v1_digest[TRUNNEL_SENDME_V1_DIGEST_LEN];
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct sendme_cell_st sendme_cell_t;

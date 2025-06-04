@@ -39,12 +39,12 @@ typedef struct trn_cell_extension_pow_st trn_cell_extension_pow_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_INTRODUCE1)
 struct trn_cell_introduce1_st {
   uint8_t legacy_key_id[TRUNNEL_SHA1_LEN];
+  uint8_t trunnel_error_code_;
   uint8_t auth_key_type;
   uint16_t auth_key_len;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) auth_key;
   struct trn_extension_st *extensions;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) encrypted;
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct trn_cell_introduce1_st trn_cell_introduce1_t;
@@ -58,12 +58,12 @@ struct trn_cell_introduce_ack_st {
 typedef struct trn_cell_introduce_ack_st trn_cell_introduce_ack_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_INTRODUCE_ENCRYPTED)
 struct trn_cell_introduce_encrypted_st {
-  uint8_t rend_cookie[TRUNNEL_REND_COOKIE_LEN];
   struct trn_extension_st *extensions;
+  uint8_t rend_cookie[TRUNNEL_REND_COOKIE_LEN];
+  uint8_t nspec;
   uint8_t onion_key_type;
   uint16_t onion_key_len;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) onion_key;
-  uint8_t nspec;
   TRUNNEL_DYNARRAY_HEAD(, struct link_specifier_st *) nspecs;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) pad;
   uint8_t trunnel_error_code_;

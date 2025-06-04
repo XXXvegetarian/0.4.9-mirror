@@ -15,11 +15,11 @@ struct pwbox_encoded_st {
   uint32_t fixedbytes0;
   uint32_t fixedbytes1;
   uint8_t header_len;
+  uint8_t trunnel_error_code_;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) skey_header;
   uint8_t iv[16];
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) data;
   uint8_t hmac[32];
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct pwbox_encoded_st pwbox_encoded_t;

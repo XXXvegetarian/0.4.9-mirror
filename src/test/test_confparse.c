@@ -21,9 +21,9 @@
 #include "lib/confmgt/unitparse.h"
 
 typedef struct test_struct_t {
-  uint32_t magic;
   char *s;
   char *fn;
+  uint32_t magic;
   int pos;
   int i;
   int deprecated_int;
@@ -37,10 +37,10 @@ typedef struct test_struct_t {
   time_t time;
   smartlist_t *csv;
   int csv_interval;
+  int hidden_int;
   config_line_t *lines;
   config_line_t *mixed_lines;
   routerset_t *routerset;
-  int hidden_int;
   config_line_t *mixed_hidden_lines;
 
   config_line_t *extra_lines;

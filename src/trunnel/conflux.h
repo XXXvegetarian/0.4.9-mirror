@@ -15,8 +15,8 @@
 #define CONFLUX_UX_LOW_MEM_THROUGHPUT 4
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_CONFLUX_LINK)
 struct trn_cell_conflux_link_st {
-  uint8_t version;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) payload;
+  uint8_t version;
   uint8_t trunnel_error_code_;
 };
 #endif
@@ -33,8 +33,8 @@ struct trn_cell_conflux_link_payload_v1_st {
 typedef struct trn_cell_conflux_link_payload_v1_st trn_cell_conflux_link_payload_v1_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_CONFLUX_LINKED)
 struct trn_cell_conflux_linked_st {
-  uint8_t version;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) payload;
+  uint8_t version;
   uint8_t trunnel_error_code_;
 };
 #endif

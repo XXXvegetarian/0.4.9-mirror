@@ -41,12 +41,12 @@ typedef enum {
 typedef struct sr_state_t {
   /** Filename of the state file on disk. */
   char *fname;
-  /** Version of the protocol. */
-  uint32_t version;
   /** The valid-after of the voting period we have prepared the state for. */
   time_t valid_after;
   /** Until when is this state valid? */
   time_t valid_until;
+  /** Version of the protocol. */
+  uint32_t version;
   /** Protocol phase. */
   sr_phase_t phase;
 

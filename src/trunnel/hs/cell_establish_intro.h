@@ -15,8 +15,8 @@ struct trn_extension_st;
 #define TRUNNEL_DOS_PARAM_TYPE_INTRO2_BURST_PER_SEC 2
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_EXTENSION_DOS_PARAM)
 struct trn_cell_extension_dos_param_st {
-  uint8_t type;
   uint64_t value;
+  uint8_t type;
   uint8_t trunnel_error_code_;
 };
 #endif
@@ -24,23 +24,23 @@ typedef struct trn_cell_extension_dos_param_st trn_cell_extension_dos_param_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_ESTABLISH_INTRO)
 struct trn_cell_establish_intro_st {
   const uint8_t *start_cell;
+  uint8_t trunnel_error_code_;
   uint8_t auth_key_type;
   uint16_t auth_key_len;
+  uint16_t sig_len;
   TRUNNEL_DYNARRAY_HEAD(, uint8_t) auth_key;
+  TRUNNEL_DYNARRAY_HEAD(, uint8_t) sig;
   struct trn_extension_st *extensions;
   const uint8_t *end_mac_fields;
   uint8_t handshake_mac[TRUNNEL_SHA3_256_LEN];
   const uint8_t *end_sig_fields;
-  uint16_t sig_len;
-  TRUNNEL_DYNARRAY_HEAD(, uint8_t) sig;
-  uint8_t trunnel_error_code_;
 };
 #endif
 typedef struct trn_cell_establish_intro_st trn_cell_establish_intro_t;
 #if !defined(TRUNNEL_OPAQUE) && !defined(TRUNNEL_OPAQUE_TRN_CELL_EXTENSION_DOS)
 struct trn_cell_extension_dos_st {
-  uint8_t n_params;
   TRUNNEL_DYNARRAY_HEAD(, struct trn_cell_extension_dos_param_st *) params;
+  uint8_t n_params;
   uint8_t trunnel_error_code_;
 };
 #endif

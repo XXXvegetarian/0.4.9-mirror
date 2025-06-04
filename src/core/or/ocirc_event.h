@@ -42,8 +42,8 @@ DECLARE_MESSAGE(ocirc_state, ocirc_state, ocirc_state_msg_t *);
  * the n_chan field.
  */
 typedef struct ocirc_chan_msg_t {
-  uint32_t gid;                 /**< global ID */
   uint64_t chan;                /**< channel ID */
+  uint32_t gid;                 /**< global ID */
   bool onehop;                  /**< one-hop circuit? */
 } ocirc_chan_msg_t;
 
