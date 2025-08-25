@@ -1753,11 +1753,11 @@ transport_addresses(const transport_t *t, const char *placeholder)
   /* Otherwise, try using the bridge's IPv4 and IPv6 addresses. */
   tor_addr_t addr;
   if (relay_find_addr_to_publish(get_options(), AF_INET,
-                                 RELAY_FIND_ADDR_NO_FLAG, &addr)) {
+                                 RELAY_FIND_ADDR_OR_OPTIONAL, &addr)) {
     smartlist_add_asprintf(addresses, "%s", fmt_and_decorate_addr(&addr));
   }
   if (relay_find_addr_to_publish(get_options(), AF_INET6,
-                                 RELAY_FIND_ADDR_NO_FLAG, &addr)) {
+                                 RELAY_FIND_ADDR_OR_OPTIONAL, &addr)) {
     smartlist_add_asprintf(addresses, "%s", fmt_and_decorate_addr(&addr));
   }
 
