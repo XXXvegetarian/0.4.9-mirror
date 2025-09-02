@@ -4080,6 +4080,10 @@ options_validate_cb(const void *old_options_, void *options_, char **msg)
     return -1;
   }
 
+  if (options->ClientUseIPv4 == 0 && options->ClientUseIPv6 == 0) {
+    REJECT("ClientUseIPv4 0 and ClientUseIPv6 0 are incompatible.");
+  }
+
   return 0;
 }
 

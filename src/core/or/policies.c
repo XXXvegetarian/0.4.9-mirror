@@ -449,11 +449,10 @@ reachable_addr_allows(const tor_addr_t *addr,
 int
 reachable_addr_use_ipv6(const or_options_t *options)
 {
-  /* Clients use IPv6 if it's set, or they don't use IPv4, or they prefer it.
-   * ClientPreferIPv6DirPort is deprecated, but check it anyway. */
-  return (options->ClientUseIPv6 == 1 || options->ClientUseIPv4 == 0 ||
-          options->ClientPreferIPv6ORPort == 1 ||
-          options->ClientPreferIPv6DirPort == 1);
+  /* This used to be implied by many options besides ClientUseIPv6.
+   * I'm leaving the function here in preparation for making
+   * ClientUseIPv6 an autobool. */
+  return options->ClientUseIPv6 == 1;
 }
 
 /** Do we prefer to connect to IPv6, ignoring ClientPreferIPv6ORPort and

@@ -1712,6 +1712,17 @@ test_options_validate__reachable_addresses(void *ignored)
   tt_int_op(ret, OP_EQ, 0);
   tt_ptr_op(msg, OP_EQ, NULL);
 
+  /* You can't disable both IPv4 and IPv6 */
+
+  free_options_test_data(tdata);
+  tdata = get_options_test_data("ClientUseIPv4 0\n"
+                                "ClientUseIPv6 0\n");
+  ret = options_validate(NULL, tdata->opt, &msg);
+  tt_int_op(ret, OP_EQ, -1);
+  tt_str_op(msg, OP_EQ, "ClientUseIPv4 0 and ClientUseIPv6 0 "
+                        "are incompatible.");
+  tor_free(msg);
+
  done:
   teardown_capture_of_logs();
   free_options_test_data(tdata);
