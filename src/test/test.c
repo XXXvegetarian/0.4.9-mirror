@@ -665,6 +665,7 @@ struct testgroup_t testgroups[] = {
   { "mainloop/", mainloop_tests },
   { "metrics/", metrics_tests },
   { "netinfo/", netinfo_tests },
+  { "netstatus/", netstatus_tests },
   { "nodelist/", nodelist_tests },
   { "oom/", oom_tests },
   { "onion-handshake/ntor-v3/", ntor_v3_tests },

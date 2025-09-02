@@ -2308,60 +2308,30 @@ connection_connect_sockaddr,(connection_t *conn,
   return inprogress ? 0 : 1;
 }
 
-/* Log a message if connection attempt is made when IPv4 or IPv6 is disabled.
- * Log a less severe message if we couldn't conform to ClientPreferIPv6ORPort
- * or ClientPreferIPv6ORPort. */
-static void
-connection_connect_log_client_use_ip_version(const connection_t *conn)
+/* Ensure that we don't make IPv4/IPv6 connections when they should be
+ * disabled. This is a last resort measure, they should've been prevented
+ * further up the stack.
+ *
+ * Returns false if the connection should be dropped. */
+static int
+connection_address_family_allowed(const connection_t *conn)
 {
   const or_options_t *options = get_options();
+  sa_family_t af = tor_addr_family(&conn->addr);
 
-  /* Only clients care about ClientUseIPv4/6, bail out early on servers, and
-   * on connections we don't care about */
-  if (server_mode(options) || !conn || conn->type == CONN_TYPE_EXIT) {
-    return;
+  if (server_mode(options)) {
+    tor_assert_nonfatal(options->ClientUseIPv4 == 1);
   }
 
-  /* We're only prepared to log OR and DIR connections here */
-  if (conn->type != CONN_TYPE_OR && conn->type != CONN_TYPE_DIR) {
-    return;
-  }
-
-  const bool ipv4_enabled = options->ClientUseIPv4;
-  const bool ipv6_enabled = client_use_ipv6(options);
-
-  const int pref_ipv6 = (conn->type == CONN_TYPE_OR
-                         ? reachable_addr_prefer_ipv6_orport(options)
-                         : reachable_addr_prefer_ipv6_dirport(options));
-  tor_addr_t real_addr;
-  tor_addr_copy(&real_addr, &conn->addr);
-  sa_family_t af = tor_addr_family(&real_addr);
-
-  /* Check if we broke a mandatory address family restriction */
-  if ((af == AF_INET && !ipv4_enabled) || (af == AF_INET6 && !ipv6_enabled)) {
-    log_info(LD_BUG, "Outgoing %s connection to %s violated ClientUseIPv%s 0.",
-             conn->type == CONN_TYPE_OR ? "OR" : "Dir",
-             fmt_addr(&real_addr),
-             af == AF_INET ? "4" : "6");
+  if ((af == AF_INET && options->ClientUseIPv4 == 0) ||
+      (af == AF_INET6 && ipv6_is_completely_disabled())) {
+    log_warn(LD_BUG, "Outbounds IPv%d disabled, dropping invalid %s.",
+             af == AF_INET ? 4 : 6, connection_describe(conn));
     log_backtrace_once(LOG_INFO, LD_BUG, "Address came from");
+    return 0;
   }
 
-  if (client_use_ipv6(options)) {
-    log_info(LD_NET, "Our outgoing connection is using IPv%d.",
-             af == AF_INET6 ? 6 : 4);
-  }
-
-  /* Check if we couldn't satisfy an address family preference */
-  if ((!pref_ipv6 && af == AF_INET6) || (pref_ipv6 && af == AF_INET)) {
-    log_info(LD_NET, "Outgoing connection to %s doesn't satisfy "
-             "ClientPreferIPv6%sPort %d, with ClientUseIPv4 %d and "
-             "ClientUseIPv6 %d.",
-             fmt_addr(&real_addr),
-             conn->type == CONN_TYPE_OR ? "OR" : "Dir",
-             conn->type == CONN_TYPE_OR ? options->ClientPreferIPv6ORPort
-                                        : options->ClientPreferIPv6DirPort,
-             options->ClientUseIPv4, client_use_ipv6(options));
-  }
+  return 1;
 }
 
 /** Retrieve the outbound address depending on the protocol (IPv4 or IPv6)
@@ -2435,9 +2405,13 @@ connection_connect(connection_t *conn, const char *address,
   struct sockaddr *dest_addr;
   int dest_addr_len, bind_addr_len = 0;
 
-  /* Log if we didn't stick to ClientUseIPv4/6 or ClientPreferIPv6OR/DirPort
-   */
-  connection_connect_log_client_use_ip_version(conn);
+  tor_assert(conn);
+
+  // TODO what about proxies?
+  if (!connection_address_family_allowed(conn)) {
+    *socket_error = SOCK_ERRNO(EAFNOSUPPORT);
+    return -1;
+  }
 
   if (!tor_addr_is_loopback(addr)) {
     const tor_addr_t *ext_addr = NULL;
