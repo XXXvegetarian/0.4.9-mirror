@@ -320,8 +320,7 @@ parse_reachable_addresses(void)
        && (policy_is_reject_star(reachable_or_addr_policy, AF_INET6, 0)
          || policy_is_reject_star(reachable_dir_addr_policy, AF_INET6, 0))) {
           log_warn(LD_CONFIG, "You have configured tor to use or prefer IPv6 "
-                   "(or UseBridges 1), but "
-                   "ReachableAddresses, ReachableORAddresses, or "
+                   ", but ReachableAddresses, ReachableORAddresses, or "
                    "ReachableDirAddresses reject all IPv6 addresses. "
                    "Tor will not connect using IPv6.");
     }
@@ -450,12 +449,11 @@ reachable_addr_allows(const tor_addr_t *addr,
 int
 reachable_addr_use_ipv6(const or_options_t *options)
 {
-  /* Clients use IPv6 if it's set, or they use bridges, or they don't use
-   * IPv4, or they prefer it.
+  /* Clients use IPv6 if it's set, or they don't use IPv4, or they prefer it.
    * ClientPreferIPv6DirPort is deprecated, but check it anyway. */
   return (options->ClientUseIPv6 == 1 || options->ClientUseIPv4 == 0 ||
           options->ClientPreferIPv6ORPort == 1 ||
-          options->ClientPreferIPv6DirPort == 1 || options->UseBridges == 1);
+          options->ClientPreferIPv6DirPort == 1);
 }
 
 /** Do we prefer to connect to IPv6, ignoring ClientPreferIPv6ORPort and
