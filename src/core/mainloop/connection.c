@@ -2327,21 +2327,22 @@ connection_connect_log_client_use_ip_version(const connection_t *conn)
     return;
   }
 
-  const int must_ipv4 = !reachable_addr_use_ipv6(options);
-  const int must_ipv6 = (options->ClientUseIPv4 == 0);
+  const bool ipv4_enabled = options->ClientUseIPv4;
+  const bool ipv6_enabled = reachable_addr_use_ipv6(options);
+
   const int pref_ipv6 = (conn->type == CONN_TYPE_OR
                          ? reachable_addr_prefer_ipv6_orport(options)
                          : reachable_addr_prefer_ipv6_dirport(options));
   tor_addr_t real_addr;
   tor_addr_copy(&real_addr, &conn->addr);
+  sa_family_t af = tor_addr_family(&real_addr);
 
   /* Check if we broke a mandatory address family restriction */
-  if ((must_ipv4 && tor_addr_family(&real_addr) == AF_INET6)
-      || (must_ipv6 && tor_addr_family(&real_addr) == AF_INET)) {
+  if ((af == AF_INET && !ipv4_enabled) || (af == AF_INET6 && !ipv6_enabled)) {
     log_info(LD_BUG, "Outgoing %s connection to %s violated ClientUseIPv%s 0.",
              conn->type == CONN_TYPE_OR ? "OR" : "Dir",
              fmt_addr(&real_addr),
-             options->ClientUseIPv4 == 0 ? "4" : "6");
+             af == AF_INET ? "4" : "6");
     log_backtrace_once(LOG_INFO, LD_BUG, "Address came from");
   }
 
@@ -2354,12 +2355,11 @@ connection_connect_log_client_use_ip_version(const connection_t *conn)
 
   if (reachable_addr_use_ipv6(options)) {
     log_info(LD_NET, "Our outgoing connection is using IPv%d.",
-             tor_addr_family(&real_addr) == AF_INET6 ? 6 : 4);
+             af == AF_INET6 ? 6 : 4);
   }
 
   /* Check if we couldn't satisfy an address family preference */
-  if ((!pref_ipv6 && tor_addr_family(&real_addr) == AF_INET6)
-      || (pref_ipv6 && tor_addr_family(&real_addr) == AF_INET)) {
+  if ((!pref_ipv6 && af == AF_INET6) || (pref_ipv6 && af == AF_INET)) {
     log_info(LD_NET, "Outgoing connection to %s doesn't satisfy "
              "ClientPreferIPv6%sPort %d, with ClientUseIPv4 %d, and "
              "reachable_addr_use_ipv6 %d (ClientUseIPv6 %d and UseBridges "
