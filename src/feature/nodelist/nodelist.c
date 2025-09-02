@@ -1841,7 +1841,7 @@ node_ipv6_or_preferred(const node_t *node)
    * reachable_addr_prefer_ipv6_orport() each time the consensus is loaded.
    */
   node_get_prim_orport(node, &ipv4_addr);
-  if (!reachable_addr_use_ipv6(options)) {
+  if (!client_use_ipv6(options)) {
     return 0;
   } else if (node->ipv6_preferred ||
              !tor_addr_port_is_valid_ap(&ipv4_addr, 0)) {
@@ -1950,7 +1950,7 @@ node_ipv6_dir_preferred(const node_t *node)
    * This means that bridge clients will use IPv4 DirPorts by default.
    */
   node_get_prim_dirport(node, &ipv4_addr);
-  if (!reachable_addr_use_ipv6(options)) {
+  if (!client_use_ipv6(options)) {
     return 0;
   } else if (!tor_addr_port_is_valid_ap(&ipv4_addr, 0)
       || reachable_addr_prefer_ipv6_dirport(get_options())) {

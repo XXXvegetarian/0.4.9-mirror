@@ -2328,7 +2328,7 @@ connection_connect_log_client_use_ip_version(const connection_t *conn)
   }
 
   const bool ipv4_enabled = options->ClientUseIPv4;
-  const bool ipv6_enabled = reachable_addr_use_ipv6(options);
+  const bool ipv6_enabled = client_use_ipv6(options);
 
   const int pref_ipv6 = (conn->type == CONN_TYPE_OR
                          ? reachable_addr_prefer_ipv6_orport(options)
@@ -2346,7 +2346,7 @@ connection_connect_log_client_use_ip_version(const connection_t *conn)
     log_backtrace_once(LOG_INFO, LD_BUG, "Address came from");
   }
 
-  if (reachable_addr_use_ipv6(options)) {
+  if (client_use_ipv6(options)) {
     log_info(LD_NET, "Our outgoing connection is using IPv%d.",
              af == AF_INET6 ? 6 : 4);
   }
@@ -2354,14 +2354,13 @@ connection_connect_log_client_use_ip_version(const connection_t *conn)
   /* Check if we couldn't satisfy an address family preference */
   if ((!pref_ipv6 && af == AF_INET6) || (pref_ipv6 && af == AF_INET)) {
     log_info(LD_NET, "Outgoing connection to %s doesn't satisfy "
-             "ClientPreferIPv6%sPort %d, with ClientUseIPv4 %d, and "
-             "reachable_addr_use_ipv6 %d (ClientUseIPv6 %d).",
+             "ClientPreferIPv6%sPort %d, with ClientUseIPv4 %d and "
+             "ClientUseIPv6 %d.",
              fmt_addr(&real_addr),
              conn->type == CONN_TYPE_OR ? "OR" : "Dir",
              conn->type == CONN_TYPE_OR ? options->ClientPreferIPv6ORPort
                                         : options->ClientPreferIPv6DirPort,
-             options->ClientUseIPv4, reachable_addr_use_ipv6(options),
-             options->ClientUseIPv6);
+             options->ClientUseIPv4, client_use_ipv6(options));
   }
 }
 
