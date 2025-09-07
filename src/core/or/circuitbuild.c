@@ -102,15 +102,24 @@ static const node_t *choose_good_middle_server(const origin_circuit_t *,
  * callbacks.
  */
 MOCK_IMPL(channel_t *,
-channel_connect_for_circuit,(const extend_info_t *ei))
+channel_connect_for_circuit,(const extend_info_t *ei, int which))
 {
   channel_t *chan;
 
-  const tor_addr_port_t *orport = extend_info_pick_orport(ei);
-  if (!orport)
-    return NULL;
+  const tor_addr_port_t *orport;
   const char *id_digest = ei->identity_digest;
   const ed25519_public_key_t *ed_id = &ei->ed_identity;
+
+  if (which < 0) {
+    orport = extend_info_pick_orport(ei);
+    if (!orport)
+      return NULL;
+  } else {
+    tor_assert(which < EXTEND_INFO_MAX_ADDRS);
+    orport = &ei->orports[which];
+    if (tor_addr_is_null(&orport->addr))
+      return NULL;
+  }
 
   chan = channel_connect(&orport->addr, orport->port, id_digest, ed_id);
   if (chan) command_setup_channel(chan);
@@ -623,17 +632,28 @@ circuit_handle_first_hop(origin_circuit_t *circ)
     circ->base_.n_hop = extend_info_dup(firsthop->extend_info);
 
     if (should_launch) {
-      n_chan = channel_connect_for_circuit(firsthop->extend_info);
-      if (!n_chan) { /* connect failed, forget the whole thing */
+      int n_chans = 0;
+      /* Try to create a channel for each address in the extend_info. */
+      // TODO do proper happy eyeballs here
+      for (int i = 0; i < EXTEND_INFO_MAX_ADDRS; i++) {
+        n_chan = channel_connect_for_circuit(firsthop->extend_info, i);
+        if (n_chan) {
+          /* We didn't find a channel, but we're launching one for an origin
+           * circuit.  (If we decided not to launch a channel, then we found at
+           * least one once good in-progress channel use for this circuit, and
+           * marked it in channel_get_for_extend().) */
+          channel_mark_as_used_for_origin_circuit(n_chan);
+          circuit_chan_publish(circ, n_chan);
+          n_chans++;
+        }
+      }
+      n_chan = NULL; /* just to note that this variable isn't used later */
+
+      log_debug(LD_CIRC, "n_chans %d", n_chans);
+      if (n_chans == 0) { /* connect failed, forget the whole thing */
         log_info(LD_CIRC,"connect to firsthop failed. Closing.");
         return -END_CIRC_REASON_CONNECTFAILED;
       }
-      /* We didn't find a channel, but we're launching one for an origin
-       * circuit.  (If we decided not to launch a channel, then we found at
-       * least one once good in-progress channel use for this circuit, and
-       * marked it in channel_get_for_extend().) */
-      channel_mark_as_used_for_origin_circuit(n_chan);
-      circuit_chan_publish(circ, n_chan);
     }
 
     log_debug(LD_CIRC,"connecting in progress (or finished). Good.");

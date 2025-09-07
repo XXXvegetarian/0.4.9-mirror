@@ -1000,9 +1000,10 @@ mock_circuit_mark_for_close_(circuit_t *circ, int reason,
 static int mock_channel_connect_calls = 0;
 static channel_t *mock_channel_connect_nchan = NULL;
 static channel_t *
-mock_channel_connect_for_circuit(const extend_info_t *ei)
+mock_channel_connect_for_circuit(const extend_info_t *ei, int which)
 {
   (void)ei;
+  (void)which;
   mock_channel_connect_calls++;
   return mock_channel_connect_nchan;
 }

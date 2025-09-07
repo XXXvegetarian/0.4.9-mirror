@@ -1435,6 +1435,7 @@ directory_initiate_request,(directory_request_t *request))
 
     connection_watch_events(TO_CONN(conn), READ_EVENT|WRITE_EVENT);
     connection_start_reading(ENTRY_TO_CONN(linked_conn));
+    connection_ap_attach_pending(0); /* useful for debugging */
   }
 }
 
