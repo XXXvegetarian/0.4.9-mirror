@@ -4084,6 +4084,23 @@ options_validate_cb(const void *old_options_, void *options_, char **msg)
     REJECT("ClientUseIPv4 0 and ClientUseIPv6 0 are incompatible.");
   }
 
+  if (options->UseBridges == 1 && options->ClientTransportPlugin &&
+      (options->ClientUseIPv4 == 0 || !client_use_ipv6(options))) {
+    /* This shouldn't get triggered when ClientUseIPv6 != 0, as all the
+     * conditions that (will) imply it are contradictory with UseBridges 1. */
+    /* XXX: I'm tempted to reject the config outright here. If the user wants
+     * to avoid a particular address family, they probably have a good reason
+     * (a censor's support for IPv6 being subpar, etc). We shouldn't fail open.
+     */
+    log_warn(LD_CONFIG,
+      "You seem to be using bridges with pluggable transports, but "
+      "ClientUseIPv%s is unset. This is not what you want - not only will "
+      "this break some PTs that should work, but some other PTs will be able "
+      "to make IPv%s connections anyways.",
+      options->ClientUseIPv4 == 0 ? "4" : "6",
+      options->ClientUseIPv4 == 0 ? "4" : "6");
+  }
+
   return 0;
 }
 
