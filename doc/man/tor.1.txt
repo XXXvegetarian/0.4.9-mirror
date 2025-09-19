@@ -1190,20 +1190,18 @@ The following options are useful only for clients (that is, if
 [[ClientUseIPv4]] **ClientUseIPv4** **0**|**1**::
     If this option is set to 0, Tor will avoid connecting to directory servers
     and entry nodes over IPv4. When using proxies (HTTPSProxy, Socks4Proxy,
-    Socks5Proxy, TCPProxy, or pluggable transports), this only affects the
+    Socks5Proxy, TCPProxy), this only affects the
     "inner" connections made through the proxy - connections _to_ proxies
     won't be affected.  (Default: 1) +
      +
-    NOTE: disabling this option is discouraged when using bridges; it won't do
-    what you expect. We don't control the connections that pluggable
-    transports can make, so they might make connections over the disabled
-    address families anyways -- but this will also break PTs that use dummy
-    addresses internally, such as webtunnel or meek.
+    If UseBridges is set and ClientTransportPlugins are configured, this option
+    _must_ be set too (Tor can't ensure that pluggable transports will only
+    connect through the chosen address family anyways).
 
 [[ClientUseIPv6]] **ClientUseIPv6** **0**|**1**::
     If this option is set to 0, Tor will avoid connecting to directory servers
-    and entry nodes over IPv6. The above caveats about proxies apply -- in
-    particular, _don't_ disable this when using bridges. (Default: 1)
+    and entry nodes over IPv6. The above caveats about proxies and pluggable
+    transports apply here too.  (Default: 1)
 
 [[ConnectionPadding]] **ConnectionPadding** **0**|**1**|**auto**::
     This option governs Tor's use of padding to defend against some forms of
