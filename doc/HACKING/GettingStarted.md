@@ -1,7 +1,7 @@
 # Getting started in Tor development
 
 Congratulations!  You've found this file, and you're reading it!  This
-means that you might be interested in getting started in developing Tor.
+means that you might be interested in getting started in developing The Onion Router (Tor).
 
 (_This guide is just about Tor itself--the small network program at the
 heart of the Tor network--and not about all the other programs in the
@@ -24,8 +24,8 @@ I'm also going to assume that you know a little bit about how to use
 Git, or that you're able to follow one of the several excellent guides
 at [git-scm](https://git-scm.org) to learn.
 
-Most Tor developers develop using some Unix-based system, such as GNU/Linux,
-BSD, or macOS.  It's okay to develop on Windows if you want, but you're
+Most Tor developers develop using some Unix-based system, such as GNU/Linux, 
+Berkeley Software Distribution (BSD), or macOS.  It's okay to develop on Windows if you want, but you're
 going to have a more difficult time.
 
 ## Getting your first patch into Tor
@@ -94,7 +94,8 @@ Once you've reached this point, here's what you need to know.
   4. Meet the developers!
 
      We discuss stuff on the tor-dev mailing list and on the `#tor-dev`
-     IRC channel on OFTC.  We're generally friendly and approachable,
+     Internet Relay Chat (IRC) channel on Open and Free Technology Community (OFTC).  
+     We're generally friendly and approachable,
      and we like to talk about how Tor fits together.  If we have ideas
      about how something should be implemented, we'll be happy to share
      them.
