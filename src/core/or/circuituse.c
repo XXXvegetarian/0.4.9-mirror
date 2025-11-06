@@ -47,6 +47,7 @@
 #include "feature/client/entrynodes.h"
 #include "feature/client/proxymode.h"
 #include "feature/control/control_events.h"
+#include "feature/dirclient/dir_server_st.h"
 #include "feature/dircommon/directory.h"
 #include "feature/hs/hs_circuit.h"
 #include "feature/hs/hs_client.h"
@@ -55,7 +56,9 @@
 #include "feature/hs/hs_metrics.h"
 #include "feature/hs/hs_stats.h"
 #include "feature/nodelist/describe.h"
+#include "feature/nodelist/dirlist.h"
 #include "feature/nodelist/networkstatus.h"
+#include "feature/nodelist/node_st.h"
 #include "feature/nodelist/nodelist.h"
 #include "feature/nodelist/routerlist.h"
 #include "feature/relay/routermode.h"
@@ -2450,7 +2453,7 @@ circuit_get_open_circ_or_launch(entry_connection_t *conn,
                      "Discarding this circuit.", conn->chosen_exit_name);
             return -1;
           }
-        } else  { /* ! (r && node_has_preferred_descriptor(...)) */
+        } else { /* ! (r && node_has_preferred_descriptor(...)) */
           log_debug(LD_DIR, "considering %d, %s",
                     want_onehop, conn->chosen_exit_name);
           if (want_onehop && conn->chosen_exit_name[0] == '$') {
@@ -2482,6 +2485,34 @@ circuit_get_open_circ_or_launch(entry_connection_t *conn,
                                           &addr, conn->socks_request->port,
                                           NULL,
                                           false);
+            // XXX: this is a temporary hack to get things going
+            dir_server_t *ds = router_get_fallback_dirserver_by_digest(digest);
+            routerstatus_t *rs = r ? r->rs : NULL;
+            uint16_t port = conn->socks_request->port;
+            if (rs) {
+              if (tor_addr_eq(&addr, &rs->ipv4_addr) && port == rs->ipv4_orport) {
+                log_info(LD_DIR, "fallback from routerstatus");
+                extend_info_add_orport(extend_info, &rs->ipv6_addr, rs->ipv6_orport);
+              } else if (tor_addr_eq(&addr, &rs->ipv6_addr) && port == rs->ipv6_orport) {
+                log_info(LD_DIR, "fallback from routerstatus");
+                extend_info_add_orport(extend_info, &rs->ipv4_addr, rs->ipv4_orport);
+              } else {
+                log_info(LD_DIR, "fallback from routerstatus FAILED");
+                /* Not connecting to any of the known addresses, leave this alone. */
+              }
+            }
+            if (ds) {
+              if (tor_addr_eq(&addr, &ds->ipv4_addr) && port == ds->ipv4_orport) {
+                log_info(LD_DIR, "fallback from fallback_dirserver");
+                extend_info_add_orport(extend_info, &ds->ipv6_addr, ds->ipv6_orport);
+              } else if (tor_addr_eq(&addr, &ds->ipv6_addr) && port == ds->ipv6_orport) {
+                log_info(LD_DIR, "fallback from fallback_dirserver");
+                extend_info_add_orport(extend_info, &ds->ipv4_addr, ds->ipv4_orport);
+              } else {
+                log_info(LD_DIR, "fallback from fallback_dirserver FAILED");
+                /* Not connecting to any of the known addresses, leave this alone. */
+              }
+            }
           } else { /* ! (want_onehop && conn->chosen_exit_name[0] == '$') */
             /* We will need an onion key for the router, and we
              * don't have one. Refuse or relax requirements. */
