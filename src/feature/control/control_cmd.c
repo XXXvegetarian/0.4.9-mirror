@@ -1709,7 +1709,10 @@ handle_control_add_onion(control_connection_t *conn,
     } else if (!strcasecmp(arg->key, "ExportCircuitIDProtocol")) {
       int ok = 0;
 
-      /* Check src/features/hs/hs_config.c (helper_parse_circuit_id_protocol) */
+      /* Check
+       * src/features/hs/hs_config.c
+       * (helper_parse_circuit_id_protocol)
+       */
       if (! strcasecmp(arg->value, "haproxy")) {
         ok = 1;
         circuit_id_protocol = HS_CIRCUIT_ID_PROTOCOL_HAPROXY;
