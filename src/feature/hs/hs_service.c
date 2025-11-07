@@ -4068,6 +4068,7 @@ hs_service_add_ephemeral(ed25519_secret_key_t *sk, smartlist_t *ports,
                          int pow_defenses_enabled,
                          uint32_t pow_queue_rate,
                          uint32_t pow_queue_burst,
+                         hs_circuit_id_protocol_t circuit_id_protocol,
                          smartlist_t *auth_clients_v3, char **address_out)
 {
   hs_service_add_ephemeral_status_t ret;
@@ -4090,6 +4091,7 @@ hs_service_add_ephemeral(ed25519_secret_key_t *sk, smartlist_t *ports,
   service->config.has_pow_defenses_enabled = pow_defenses_enabled;
   service->config.pow_queue_rate = pow_queue_rate;
   service->config.pow_queue_burst = pow_queue_burst;
+  service->config.circuit_id_protocol = circuit_id_protocol;
 
   /* Handle the keys. */
   memcpy(&service->keys.identity_sk, sk, sizeof(service->keys.identity_sk));
