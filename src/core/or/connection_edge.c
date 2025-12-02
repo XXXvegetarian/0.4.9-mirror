@@ -1080,7 +1080,9 @@ static mainloop_event_t *attach_pending_entry_connections_ev = NULL;
 static void
 connection_edge_about_to_close(edge_connection_t *edge_conn)
 {
-  if (!edge_conn->edge_has_sent_end) {
+  /* Under memory pressure, the OOM handler can close connections without
+   * sending END cell. If we are NOT in that scenario, log loudly. */
+  if (!edge_conn->edge_has_sent_end && !have_been_under_memory_pressure()) {
     connection_t *conn = TO_CONN(edge_conn);
     log_warn(LD_BUG, "(Harmless.) Edge connection (marked at %s:%d) "
              "hasn't sent end yet?",
@@ -3241,7 +3243,7 @@ connection_ap_process_http_connect(entry_connection_t *conn)
   goto done;
 
  err:
-  if (BUG(errmsg == NULL) && ! close_without_message)
+  if (! close_without_message && BUG(errmsg == NULL))
     errmsg = "HTTP/1.0 400 Bad Request\r\n";
   if (errmsg) {
     if (!skip_error_log)
@@ -3940,6 +3942,17 @@ connection_ap_handshake_socks_reply(entry_connection_t *conn, char *reply,
     connection_buf_add(HTTP_CONNECT_FIXED_HEADERS,
                        strlen(HTTP_CONNECT_FIXED_HEADERS),
                        ENTRY_TO_CONN(conn));
+    if (endreason) {
+      bool reason_is_remote = (endreason & END_STREAM_REASON_MASK) < 256;
+      const char *reason = stream_end_reason_to_control_string(endreason);
+      if (reason) {
+        const char *prefix = reason_is_remote ? "end" : "c-tor";
+        tor_snprintf(buf, sizeof(buf),
+                     "Tor-Request-Failed: %s/%s\r\n",
+                     prefix, reason);
+        connection_buf_add(buf, strlen(buf), ENTRY_TO_CONN(conn));
+      }
+    }
     connection_buf_add("\r\n", 2, ENTRY_TO_CONN(conn));
   } else if (conn->socks_request->socks_version == 4) {
     memset(buf,0,SOCKS4_NETWORK_LEN);
