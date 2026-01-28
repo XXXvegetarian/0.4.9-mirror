@@ -50,7 +50,7 @@ update_approx_time(time_t now)
 static int
 subsys_wallclock_initialize(void)
 {
-  update_approx_time(time(NULL));
+  update_approx_time((time_t)time(NULL));
   return 0;
 }
 
