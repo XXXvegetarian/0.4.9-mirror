@@ -240,17 +240,15 @@ test_bug_metrics(void *arg)
   metrics_store_t *store = NULL;
   smartlist_t *entries = NULL;
 
+  /* Ensure a clean state */
+  tor_bug_free_counter();
+
   /* Initialize counters and add some bugs */
   tor_bug_init_counter();
   tor_bug_increment_count_("foo");
   tor_bug_increment_count_("foo");
   tor_bug_increment_count_("bar");
 
-  /* The logging subsystem must be initialized to create the store */
-  if (sys_logging.initialize)
-    sys_logging.initialize();
-
-  /* Trigger the metrics collection */
   tt_assert(sys_logging.get_metrics);
   stores = sys_logging.get_metrics();
   tt_assert(stores);
@@ -285,7 +283,7 @@ test_bug_metrics(void *arg)
   tt_assert(found_bar);
 
  done:
-  tor_bug_free_counter();
+  ;
 }
 
 struct testcase_t logging_tests[] = {

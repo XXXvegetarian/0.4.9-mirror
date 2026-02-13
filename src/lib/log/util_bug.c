@@ -103,14 +103,17 @@ tor_assertion_failed_(const char *fname, unsigned int line,
 static atomic_counter_t total_bug_reached;
 static tor_mutex_t bug_counter_mutex;
 static smartlist_t *bug_counts = NULL;
+static int tor_counter_initialized = 0;
 
 void
 tor_bug_init_counter(void)
 {
-  atomic_counter_init(&total_bug_reached);
-  tor_mutex_init_nonrecursive(&bug_counter_mutex);
-
-  bug_counts = smartlist_new();
+  if( !tor_counter_initialized ){
+    atomic_counter_init(&total_bug_reached);
+    tor_mutex_init_nonrecursive(&bug_counter_mutex);
+    bug_counts = smartlist_new();
+    tor_counter_initialized = 1;
+  }
 }
 
 void
@@ -130,6 +133,7 @@ tor_bug_free_counter(void)
   smartlist_free(bug_counts);
   bug_counts = NULL;
   tor_mutex_release(&bug_counter_mutex);
+  tor_counter_initialized = 0;
 }
 
 /** Helper to update BUG count in metrics. */
