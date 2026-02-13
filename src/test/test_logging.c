@@ -15,7 +15,6 @@
 #include "lib/subsys/subsys.h"
 #include "test/test.h"
 
-
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
 #endif
