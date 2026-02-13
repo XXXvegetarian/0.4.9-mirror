@@ -108,7 +108,7 @@ static int tor_counter_initialized = 0;
 void
 tor_bug_init_counter(void)
 {
-  if( !tor_counter_initialized ){
+  if (!tor_counter_initialized) {
     atomic_counter_init(&total_bug_reached);
     tor_mutex_init_nonrecursive(&bug_counter_mutex);
     bug_counts = smartlist_new();
