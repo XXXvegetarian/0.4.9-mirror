@@ -21,10 +21,26 @@
 # Copyright 2020, The Tor Project, Inc.
 # See LICENSE for licence information.
 
+# Define the stages for CI jobs
+stages:
+  - build
+  - test
+  - deploy
+
+# Global workflow rules
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
 # These variables are set everywhere, unconditionally.
 variables:
   TERM: "ansi"
   DEBUG_CI: "yes"
+  # Default timeout for jobs (can be overridden per-job)
+  GIT_DEPTH: "1"
 
 # This template is for exporting ephemeral things from the scripts.  By
 # convention we expect our scripts to copy stuff into artifacts/, rather than
@@ -65,6 +81,14 @@ variables:
 .debian-template: &debian-template
   <<: *artifacts-template
   <<: *x86-64-template
+  interruptible: true
+  timeout: 2h
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - api_failure
   variables:
     DEBIAN_FRONTEND: "noninteractive"
   # TODO: Using "cache" in this way speeds up our downloads.  It would be
@@ -73,7 +97,7 @@ variables:
   # TODO: Will we have to do this differently once we have more than one
   # debian version that we're using?
   cache:
-    key: apt
+    key: apt-${CI_JOB_NAME}
     paths:
       - apt-cache
   before_script:
@@ -117,18 +141,19 @@ variables:
         git clone --shallow-since "$CHUTNEY_SHALLOW_SINCE" https://gitlab.torproject.org/tpo/core/chutney.git
         git -C ./chutney checkout "$CHUTNEY_COMMIT"
 
-        apt install python3-venv
+        apt-get install python3-venv
         export CHUTNEY_PATH="$(pwd)/chutney"
         python3 -m venv venv
         venv/bin/pip install ./chutney
       fi
-    - if [ "$TRACING" = yes ]; then apt install liblttng-ust-dev; fi
+    - if [ "$TRACING" = yes ]; then apt-get install liblttng-ust-dev; fi
 
 # Minimal check on debian: just make, make check.
 #
 debian-minimal:
   image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
   <<: *debian-template
+  stage: build
   script:
     - ./scripts/ci/ci-driver.sh
 
@@ -184,20 +209,23 @@ debian-docs:
 
 #####
 # Integration tests on debian stable: chutney and stem.
-#
-# TODO: It would be cool if this target didn't have to re-build tor, and
-#       could instead re-use Tor from debian-minimal.  That can be done
-#       with the 'artifacts' mechanism, in theory, but it would be good to
-#       avoid having to have a system with hundreds of artifacts.
+# Reuses the tor binary from debian-minimal to avoid rebuilding.
 debian-integration:
   image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
   <<: *debian-template
+  stage: test
+  timeout: 3h
+  needs:
+    - job: debian-minimal
+      artifacts: true
   variables:
     CHECK: "no"
     CHUTNEY: "yes"
     CHUTNEY_MAKE_TARGET: "test-network-all"
     STEM: "yes"
     ALL_BUGS_ARE_FATAL: "yes"
+    RUN_STAGE_BUILD: "no"
+    RUN_STAGE_CONFIGURE: "no"
   script:
     - source venv/bin/activate
     - ./scripts/ci/ci-driver.sh
@@ -277,9 +305,18 @@ debian-packaging-0.4.6:
 # Run tests written in Rust, and run clippy on all Rust code here.
 rust-latest:
   image: rust:latest
-  <<: *debian-template
+  stage: test
+  interruptible: true
+  timeout: 1h 30m
+  before_script:
+    - apt-get update
+    - apt-get install -y llvm-dev libclang-dev clang
+  cache:
+    key: rust-${CI_JOB_NAME}
+    paths:
+      - ~/.cargo/
+      - target/
   script:
-    - apt-get install llvm-dev libclang-dev clang
     - rustup show
     - cargo build --locked --verbose
     - cargo test --verbose
@@ -288,3 +325,123 @@ rust-latest:
     - cargo clippy --all-features --all-targets -- -D warnings
   after_script:
     - cargo clean
+
+#####
+# Static analysis with cppcheck
+cppcheck:
+  image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
+  <<: *debian-template
+  stage: test
+  variables:
+    CHECK: "no"
+  before_script:
+    - apt-get install cppcheck
+  script:
+    - cppcheck --enable=all --error-exitcode=1 --suppress=missingIncludeSystem
+      --inline-suppr --xml --xml-version=2 src/ 2> cppcheck-report.xml
+  artifacts:
+    reports:
+      codequality: cppcheck-report.xml
+    expire_in: 1 week
+
+#####
+# License compliance check
+license-check:
+  image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
+  stage: test
+  allow_failure: true
+  before_script:
+    - apt-get update
+    - apt-get install -y licensecheck
+  script:
+    - licensecheck -r . --copyright --deb-machine --check '.*' | grep -v 'UNKNOWN\|GENERATED_FILE'
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+#####
+# Shell script linting
+shellcheck:
+  image: koalaman/shellcheck-alpine:latest
+  stage: test
+  allow_failure: true
+  script:
+    - find . -name "*.sh" -type f -exec shellcheck {} +
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "**/*.sh"
+
+#####
+# Code coverage report
+debian-coverage:
+  image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
+  <<: *debian-template
+  stage: test
+  variables:
+    COVERAGE: "yes"
+    CHECK: "yes"
+    TOR_TEST_RNG_SEED: "636f766572616765"
+  script:
+    - ./scripts/ci/ci-driver.sh
+  coverage: '/^lines: (\d+\.\d+\%)/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    paths:
+      - coverage/
+    expire_in: 1 week
+
+#####
+# Clang format check (note: .clang-format is still being iterated on)
+clang-format-check:
+  image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
+  stage: test
+  allow_failure: true
+  before_script:
+    - apt-get update
+    - apt-get install -y clang-format git
+  script:
+    - |
+      if ! git diff --quiet HEAD; then
+        echo "Working directory not clean. Please commit changes first."
+        exit 1
+      fi
+    - find src -name "*.c" -o -name "*.h" | head -50 | xargs clang-format --style=file -i
+    - |
+      if git diff --quiet HEAD; then
+        echo "Code formatting is correct."
+      else
+        echo "Code formatting issues found. Please run clang-format."
+        git diff
+        exit 1
+      fi
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "src/**/*.c"
+        - "src/**/*.h"
+
+#####
+# Build with ccache for faster rebuilds
+.debian-ccache-template: &debian-ccache-template
+  variables:
+    CCACHE_BASEDIR: "${CI_PROJECT_DIR}"
+    CCACHE_DIR: "${CI_PROJECT_DIR}/ccache"
+    CCACHE_COMPRESS: "true"
+    CCACHE_COMPRESSLEVEL: "6"
+  cache:
+    - key: ccache-${CI_JOB_NAME}
+      paths:
+        - ccache/
+    - key: apt-${CI_JOB_NAME}
+      paths:
+        - apt-cache/
+  before_script:
+    - *apt-template
+    - apt-get install ccache
+    - export PATH="/usr/lib/ccache:$PATH"
+    - ccache --set-config=max_size=500M
+    - ccache --zero-stats
