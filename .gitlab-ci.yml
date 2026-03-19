@@ -443,8 +443,8 @@ clang-format-check:
     - ccache --zero-stats
 
 #####
-# Environment validation
-env-check:
+# Environment compatibility check
+validate-environment:
   image: alpine:latest
   stage: build
   allow_failure: true
@@ -479,8 +479,8 @@ env-check:
     when: always
 
 #####
-# Build metrics collection
-build-metrics:
+# Build statistics and metrics
+ci-metrics:
   image: nginx:alpine
   stage: build
   allow_failure: true
