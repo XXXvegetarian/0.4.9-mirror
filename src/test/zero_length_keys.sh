@@ -73,7 +73,7 @@ fi
 
 FILE_DESC="keeps existing"
 # make a backup
-cp -r "$DATA_DIR"/keys "$DATA_DIR"/keys.old
+cp -R "$DATA_DIR"/keys "$DATA_DIR"/keys.old
 
 # delete keys for -d or -z
 if [ "$1" != "-e" ]; then
