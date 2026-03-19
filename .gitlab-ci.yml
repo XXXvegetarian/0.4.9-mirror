@@ -740,12 +740,13 @@ ci-dashboard-upload:
   needs:
     - ci-metrics
   script:
-    - echo "Uploading CI dashboard to GitLab Snippet..."
-    - apk add --no-cache curl jq
-    - mkdir -p temp
-    - echo "Downloading artifacts from ci-metrics job..."
-    - curl -L --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_SHA/download?job=ci-metrics" -o temp/artifacts.zip
-    - unzip temp/artifacts.zip -d temp/ 2>/dev/null || echo "No artifacts found"
+    - |
+      echo "Uploading CI dashboard to GitLab Snippet..."
+      apk add --no-cache curl jq
+      mkdir -p temp
+      echo "Downloading artifacts from ci-metrics job..."
+      curl -L --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_SHA/download?job=ci-metrics" -o temp/artifacts.zip
+      unzip temp/artifacts.zip -d temp/ 2>/dev/null || echo "No artifacts found"
     - |
       # Upload index.html as GitLab Snippet
       if [ -f "temp/index.html" ]; then
