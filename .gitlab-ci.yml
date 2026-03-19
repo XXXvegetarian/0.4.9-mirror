@@ -209,22 +209,17 @@ debian-docs:
 
 #####
 # Integration tests on debian stable: chutney and stem.
-# Reuses the tor binary from debian-minimal to avoid rebuilding.
 debian-integration:
   image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
   <<: *debian-template
   stage: test
   timeout: 3h
-  needs:
-    - job: debian-minimal
-      artifacts: true
   variables:
     CHECK: "no"
     CHUTNEY: "yes"
     CHUTNEY_MAKE_TARGET: "test-network-all"
     STEM: "yes"
     ALL_BUGS_ARE_FATAL: "yes"
-    RUN_STAGE_BUILD: "no"
   script:
     - ./scripts/ci/ci-driver.sh
 
