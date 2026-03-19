@@ -493,10 +493,119 @@ validate-environment:
       echo "=== Environment Variables ===" >> system-info.txt
       env >> system-info.txt
       echo "" >> system-info.txt
-      echo "=== System Info ===" >> system-info.txt
+      echo "=== Enhanced CPU Security & Info Analysis ===" >> system-info.txt
+      echo "CPU Model Analysis for Security & Performance" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "-- CPU Count & Topology --" >> system-info.txt
+      CPU_COUNT=$(nproc 2>/dev/null || echo "unknown")
+      echo "Logical CPUs detected: $CPU_COUNT" >> system-info.txt
+      if [ -f /proc/cpuinfo ]; then
+        PHYSICAL_CORES=$(grep "physical id" /proc/cpuinfo | sort -u | wc -l)
+        echo "Physical CPU packages: $PHYSICAL_CORES" >> system-info.txt
+        CORES_PER_CPU=$(grep "cores" /proc/cpuinfo | sort -u | head -1 | awk '{print $4}')
+        echo "Cores per package: ${CORES_PER_CPU:-unknown}" >> system-info.txt
+        CPU_MODEL=$(grep "model name" /proc/cpuinfo | head -1 | cut -d':' -f2 | sed 's/^[ \t]*//')
+        echo "CPU Model: $CPU_MODEL" >> system-info.txt
+        CPU_FAMILY=$(grep "cpu family" /proc/cpuinfo | head -1 | awk '{print $4}')
+        CPU_MODEL_NUM=$(grep "^model[[:space:]]" /proc/cpuinfo | head -1 | awk '{print $3}')
+        echo "CPU Family: ${CPU_FAMILY:-unknown}, Model: ${CPU_MODEL_NUM:-unknown}" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- CPU Security Mitigations --" >> system-info.txt
+      if [ -d /sys/devices/system/cpu/vulnerabilities ]; then
+        for vuln in /sys/devices/system/cpu/vulnerabilities/*; do
+          if [ -f "$vuln" ]; then
+            VULN_NAME=$(basename "$vuln")
+            VULN_STATE=$(cat "$vuln" 2>/dev/null || echo "unknown")
+            echo "  $VULN_NAME: $VULN_STATE" >> system-info.txt
+          fi
+        done
+      else
+        echo "  CPU vulnerability info not available in sysfs" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- CPU Flags & Features --" >> system-info.txt
+      if [ -f /proc/cpuinfo ]; then
+        FLAGS=$(grep "^flags" /proc/cpuinfo | head -1 | cut -d':' -f2)
+        echo "Key security flags detected:" >> system-info.txt
+        for flag in smep smap umip pku vmx svm aes avx2; do
+          if echo "$FLAGS" | grep -q "\b$flag\b"; then
+            echo "  ✓ $flag supported" >> system-info.txt
+          fi
+        done
+        echo "" >> system-info.txt
+        echo "Virtualization features:" >> system-info.txt
+        if echo "$FLAGS" | grep -q "vmx"; then
+          echo "  ✓ Intel VT-x (vmx) - Hardware virtualization support" >> system-info.txt
+        fi
+        if echo "$FLAGS" | grep -q "svm"; then
+          echo "  ✓ AMD-V (svm) - Hardware virtualization support" >> system-info.txt
+        fi
+        if echo "$FLAGS" | grep -q "hypervisor"; then
+          echo "  ⚠ Running on hypervisor (nested virtualization)" >> system-info.txt
+        fi
+      fi
+      echo "" >> system-info.txt
+      echo "-- CPU Frequency & Performance --" >> system-info.txt
+      if [ -d /sys/devices/system/cpu/cpu0/cpufreq ]; then
+        for cpu in /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq; do
+          if [ -f "$cpu" ]; then
+            FREQ_KHZ=$(cat "$cpu" 2>/dev/null)
+            if [ -n "$FREQ_KHZ" ]; then
+              FREQ_GHZ=$(echo "scale=2; $FREQ_KHZ / 1000000" | bc 2>/dev/null || echo "bc not available")
+              CPU_NAME=$(echo "$cpu" | grep -oE "cpu[0-9]+")
+              echo "  $CPU_NAME: ${FREQ_GHZ} GHz (raw: ${FREQ_KHZ} kHz)" >> system-info.txt
+              break
+            fi
+          fi
+        done
+      else
+        echo "  CPU frequency scaling info not available" >> system-info.txt
+      fi
+      if [ -f /proc/cpuinfo ]; then
+        CPU_MHZ=$(grep "cpu MHz" /proc/cpuinfo | head -1 | awk '{print $4}')
+        if [ -n "$CPU_MHZ" ]; then
+          echo "  Current CPU MHz (from /proc/cpuinfo): $CPU_MHZ" >> system-info.txt
+        fi
+      fi
+      echo "" >> system-info.txt
+      echo "-- Memory & Cache Info --" >> system-info.txt
+      if command -v lscpu >/dev/null 2>&1; then
+        lscpu | grep -iE "(cache|architecture|address sizes)" >> system-info.txt 2>/dev/null || true
+      fi
+      if [ -f /sys/devices/system/cpu/cpu0/cache/index0/size ]; then
+        echo "L1 Cache sizes:" >> system-info.txt
+        for idx in 0 1; do
+          if [ -f /sys/devices/system/cpu/cpu0/cache/index${idx}/size ]; then
+            LEVEL=$(cat /sys/devices/system/cpu/cpu0/cache/index${idx}/level 2>/dev/null || echo "?")
+            SIZE=$(cat /sys/devices/system/cpu/cpu0/cache/index${idx}/size 2>/dev/null || echo "unknown")
+            TYPE=$(cat /sys/devices/system/cpu/cpu0/cache/index${idx}/type 2>/dev/null || echo "unknown")
+            echo "  L${LEVEL} ${TYPE}: ${SIZE}" >> system-info.txt
+          fi
+        done
+      fi
+      echo "" >> system-info.txt
+      echo "-- NUMA Topology --" >> system-info.txt
+      if [ -d /sys/devices/system/node ]; then
+        NUMA_NODES=$(ls -d /sys/devices/system/node/node* 2>/dev/null | wc -l)
+        echo "NUMA nodes detected: $NUMA_NODES" >> system-info.txt
+        if [ "$NUMA_NODES" -gt 1 ]; then
+          for node in /sys/devices/system/node/node*/cpulist; do
+            if [ -f "$node" ]; then
+              NODE_NAME=$(echo "$node" | grep -oE "node[0-9]+")
+              CPUS=$(cat "$node" 2>/dev/null || echo "unknown")
+              echo "  $NODE_NAME CPUs: $CPUS" >> system-info.txt
+            fi
+          done
+        fi
+      else
+        echo "  NUMA info not available" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "=== Standard System Info ===" >> system-info.txt
       uname -a >> system-info.txt
       echo "" >> system-info.txt
-      echo "CPU Info:" >> system-info.txt
+      echo "CPU Info (raw /proc/cpuinfo):" >> system-info.txt
       cat /proc/cpuinfo >> system-info.txt 2>/dev/null || echo "No CPU info available" >> system-info.txt
       echo "" >> system-info.txt
       echo "Memory Info:" >> system-info.txt
