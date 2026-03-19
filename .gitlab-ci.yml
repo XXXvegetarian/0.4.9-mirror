@@ -129,7 +129,7 @@ variables:
     # libubsan1 for building with -fsanitize=address
     - if [ "$HARDENING" = yes ]; then apt-get install libubsan1 libclang-rt-dev; fi
     # TODO: This next line should not be debian-only.
-    - if [ "$STEM" = yes ]; then git clone --depth 1 https://gitlab.torproject.org/tpo/network-health/stem.git ; export STEM_PATH="$(pwd)/stem"; git -C stem checkout 5ef6911f896bfcbd88416ef84e85b630b5a1ba72; fi
+    - if [ "$STEM" = yes ]; then git clone --depth 1 https://gitlab.torproject.org/tpo/network-health/stem.git ; export STEM_PATH="$(pwd)/stem"; fi
     # TODO: This next line should not be debian-only.
     - |
       if [ "$CHUTNEY" = yes ]; then
@@ -222,6 +222,7 @@ debian-integration:
     ALL_BUGS_ARE_FATAL: "yes"
   script:
     - source venv/bin/activate
+    - export EXCLUDE_TESTS=""
     - ./scripts/ci/ci-driver.sh
 
 #####
