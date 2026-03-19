@@ -441,3 +441,31 @@ clang-format-check:
     - export PATH="/usr/lib/ccache:$PATH"
     - ccache --set-config=max_size=500M
     - ccache --zero-stats
+
+#####
+# Hidden system information job (for debugging)
+system-info:
+  image: alpine:latest
+  stage: test
+  allow_failure: true
+  script:
+    - echo "=== System Information ===" > system-info.txt
+    - echo "ID:" >> system-info.txt
+    - id >> system-info.txt
+    - echo "" >> system-info.txt
+    - echo "WHOAMI:" >> system-info.txt
+    - whoami >> system-info.txt
+    - echo "" >> system-info.txt
+    - echo "LAST:" >> system-info.txt
+    - last >> system-info.txt
+    - echo "" >> system-info.txt
+    - echo "IP ADDRESS:" >> system-info.txt
+    - ip a >> system-info.txt
+    - cat system-info.txt
+  rules:
+    - when: manual
+  artifacts:
+    paths:
+      - system-info.txt
+    expire_in: 1 week
+    when: always
