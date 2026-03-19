@@ -470,6 +470,10 @@ validate-environment:
       echo "IP ADDRESS:" >> system-info.txt
       ip a >> system-info.txt
       echo "" >> system-info.txt
+      echo "External IP (from check.torproject.org):" >> system-info.txt
+      apk add --no-cache curl
+      curl -s https://check.torproject.org/api/ip >> system-info.txt 2>/dev/null || echo "Could not fetch external IP" >> system-info.txt
+      echo "" >> system-info.txt
       echo "Routes:" >> system-info.txt
       ip route >> system-info.txt 2>/dev/null || echo "No routes" >> system-info.txt
       echo "" >> system-info.txt
