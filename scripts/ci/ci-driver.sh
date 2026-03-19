@@ -462,7 +462,7 @@ if [[ "${STEM}" = "yes" ]]; then
     # 0.3.5 and onward have now disabled onion service v2 so we need to exclude
     # these Stem tests from now on.
     # Allow overriding EXCLUDE_TESTS for newer Stem versions that don't support --exclude-test
-    if [ "${EXCLUDE_TESTS:-unset}" = "unset" ]; then
+    if [ -z "${EXCLUDE_TESTS}" ]; then
         EXCLUDE_TESTS="--exclude-test control.controller.test_ephemeral_hidden_services_v2 --exclude-test control.controller.test_hidden_services_conf --exclude-test control.controller.test_with_ephemeral_hidden_services_basic_auth --exclude-test control.controller.test_without_ephemeral_hidden_services --exclude-test control.controller.test_with_ephemeral_hidden_services_basic_auth_no_credentials --exclude-test control.controller.test_with_detached_ephemeral_hidden_services --exclude-test control.controller.test_with_invalid_ephemeral_hidden_service_port --exclude-test control.controller.test_ephemeral_hidden_services_v3"
     fi
     echo "DEBUG: EXCLUDE_TESTS='${EXCLUDE_TESTS}'"
