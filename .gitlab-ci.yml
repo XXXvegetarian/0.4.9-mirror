@@ -144,7 +144,7 @@ variables:
         apt-get install python3-venv
         export CHUTNEY_PATH="$(pwd)/chutney"
         python3 -m venv venv
-        venv/bin/pip install ./chutney
+        venv/bin/pip install ./chutney typing_extensions
       fi
     - if [ "$TRACING" = yes ]; then apt-get install liblttng-ust-dev; fi
 
