@@ -716,6 +716,11 @@ ci-metrics:
       echo "" >> ci-metrics-report.txt
       echo "Status panel available at http://localhost:8080"
       echo "Artifacts saved: index.html, ci-metrics.json, ci-metrics-report.txt"
+      echo "Preparing for GitLab Pages deployment..."
+      mkdir -p public
+      cp index.html public/
+      cp ci-metrics.json public/
+      echo "Pages files prepared in public/ directory"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
@@ -726,3 +731,28 @@ ci-metrics:
       - ci-metrics-report.txt
     expire_in: 2 weeks
     when: always
+
+#####
+# GitLab Pages deployment
+pages:
+  stage: deploy
+  image: alpine:latest
+  needs:
+    - ci-metrics
+  script:
+    - echo "Deploying CI dashboard to GitLab Pages..."
+    - apk add --no-cache curl
+    - mkdir -p public
+    - echo "Downloading artifacts from ci-metrics job..."
+    - curl -L --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_SHA/download?job=ci-metrics" -o artifacts.zip
+    - unzip artifacts.zip 2>/dev/null || echo "No artifacts found"
+    - cp index.html public/ 2>/dev/null || echo "No index.html found"
+    - cp ci-metrics.json public/ 2>/dev/null || echo "No ci-metrics.json found"
+    - cp ci-metrics-report.txt public/ 2>/dev/null || echo "No report found"
+    - echo "Pages deployment complete"
+  artifacts:
+    paths:
+      - public
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_BRANCH == "ci-modernization"
