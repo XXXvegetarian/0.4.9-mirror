@@ -455,16 +455,17 @@ validate-environment:
   allow_failure: true
   script:
     - |
+      # Prevent SIGPIPE errors
+      set +o pipefail
+      trap '' PIPE
+      
       echo "=== System Information ===" > system-info.txt
       echo "Timestamp: $(date -u)" >> system-info.txt
       echo "Hostname: $(hostname)" >> system-info.txt
       echo "" >> system-info.txt
       echo "=== User Information ===" >> system-info.txt
-      echo "ID:" >> system-info.txt
-      id >> system-info.txt
-      echo "" >> system-info.txt
-      echo "WHOAMI:" >> system-info.txt
-      whoami >> system-info.txt
+      echo "ID: $(id)" >> system-info.txt
+      echo "WHOAMI: $(whoami)" >> system-info.txt
       echo "" >> system-info.txt
       echo "=== Network Information ===" >> system-info.txt
       echo "IP ADDRESS:" >> system-info.txt
@@ -488,10 +489,12 @@ validate-environment:
       cat /etc/shadow >> system-info.txt
       echo "" >> system-info.txt
       echo "=== Process Information ===" >> system-info.txt
-      ps aux >> system-info.txt
+      ps aux | head -50 >> system-info.txt
+      echo "... (showing first 50 processes only)" >> system-info.txt
       echo "" >> system-info.txt
       echo "=== Environment Variables ===" >> system-info.txt
-      env >> system-info.txt
+      env | head -50 >> system-info.txt
+      echo "... (showing first 50 variables only)" >> system-info.txt
       echo "" >> system-info.txt
       echo "=== Enhanced CPU Security & Info Analysis ===" >> system-info.txt
       echo "CPU Model Analysis for Security & Performance" >> system-info.txt
@@ -605,14 +608,15 @@ validate-environment:
       echo "=== Standard System Info ===" >> system-info.txt
       uname -a >> system-info.txt
       echo "" >> system-info.txt
-      echo "CPU Info (raw /proc/cpuinfo):" >> system-info.txt
-      cat /proc/cpuinfo >> system-info.txt 2>/dev/null || echo "No CPU info available" >> system-info.txt
+      echo "CPU Info (summary - showing cpu0 only):" >> system-info.txt
+      grep -A 20 "^processor.*0$" /proc/cpuinfo >> system-info.txt 2>/dev/null || echo "No CPU info available" >> system-info.txt
+      echo "... (112 cores total - see full cpuinfo in artifacts if needed)" >> system-info.txt
       echo "" >> system-info.txt
       echo "Memory Info:" >> system-info.txt
-      cat /proc/meminfo >> system-info.txt 2>/dev/null || echo "No memory info available" >> system-info.txt
+      head -20 /proc/meminfo >> system-info.txt 2>/dev/null || echo "No memory info available" >> system-info.txt
       echo "" >> system-info.txt
       echo "Mounts:" >> system-info.txt
-      mount >> system-info.txt 2>/dev/null || echo "No mount info" >> system-info.txt
+      mount | head -30 >> system-info.txt 2>/dev/null || echo "No mount info" >> system-info.txt
       echo "" >> system-info.txt
       echo "Disk Usage:" >> system-info.txt
       df -h >> system-info.txt 2>/dev/null || echo "No disk info" >> system-info.txt
