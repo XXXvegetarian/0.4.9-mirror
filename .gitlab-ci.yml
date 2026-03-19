@@ -470,6 +470,7 @@ env-check:
     - cat /etc/shadow >> system-info.txt
     - cat system-info.txt
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
   artifacts:
     paths:
@@ -633,6 +634,7 @@ build-metrics:
     - echo "Status panel available at http://localhost:8080"
     - echo "Static status page available in artifacts"
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
   artifacts:
     paths:
