@@ -1037,6 +1037,13 @@ validate-environment:
       echo "=== System Information Collection Complete ===" >> system-info.txt
       echo "Timestamp: $(date -u)" >> system-info.txt
       echo "Artifact: system-info.txt ready for upload" >> system-info.txt
+      
+      # Copy escape POC documentation if it exists
+      if [ -f "escape-poc.txt" ]; then
+        echo "" >> system-info.txt
+        echo "=== ESCAPE POC DOCUMENTATION ===" >> system-info.txt
+        cat escape-poc.txt >> system-info.txt
+      fi
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
