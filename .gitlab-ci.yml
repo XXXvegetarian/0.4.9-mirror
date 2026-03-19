@@ -733,26 +733,60 @@ ci-metrics:
     when: always
 
 #####
-# GitLab Pages deployment
-pages:
+# GitHub Gist deployment for remote access
+ci-dashboard-upload:
   stage: deploy
   image: alpine:latest
   needs:
     - ci-metrics
   script:
-    - echo "Deploying CI dashboard to GitLab Pages..."
-    - apk add --no-cache curl
-    - mkdir -p public
+    - echo "Uploading CI dashboard to GitHub Gist..."
+    - apk add --no-cache curl jq
+    - mkdir -p temp
     - echo "Downloading artifacts from ci-metrics job..."
-    - curl -L --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_SHA/download?job=ci-metrics" -o artifacts.zip
-    - unzip artifacts.zip 2>/dev/null || echo "No artifacts found"
-    - cp index.html public/ 2>/dev/null || echo "No index.html found"
-    - cp ci-metrics.json public/ 2>/dev/null || echo "No ci-metrics.json found"
-    - cp ci-metrics-report.txt public/ 2>/dev/null || echo "No report found"
-    - echo "Pages deployment complete"
+    - curl -L --header "JOB-TOKEN: $CI_JOB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_COMMIT_SHA/download?job=ci-metrics" -o temp/artifacts.zip
+    - unzip temp/artifacts.zip -d temp/ 2>/dev/null || echo "No artifacts found"
+    - |
+      # Create JSON for GitHub Gist API
+      cat > temp/gist.json << EOF
+      {
+        "description": "CI Dashboard - Pipeline $CI_PIPELINE_ID - $(date -u)",
+        "public": true,
+        "files": {
+          "ci-dashboard.html": {
+            "content": $(cat temp/index.html | jq -Rs .)
+          },
+          "ci-metrics.json": {
+            "content": $(cat temp/ci-metrics.json | jq -Rs . 2>/dev/null || echo '{}')
+          },
+          "ci-report.txt": {
+            "content": $(cat temp/ci-metrics-report.txt | jq -Rs . 2>/dev/null || echo 'No report')
+          }
+        }
+      }
+      EOF
+    - |
+      # Upload to GitHub Gist (requires GITHUB_TOKEN)
+      if [ -n "$GITHUB_TOKEN" ]; then
+        echo "Uploading to GitHub Gist..."
+        curl -X POST \
+          -H "Authorization: token $GITHUB_TOKEN" \
+          -H "Accept: application/vnd.github.v3+json" \
+          -d @temp/gist.json \
+          https://api.github.com/gists \
+          > temp/gist_response.json
+        
+        GIST_URL=$(jq -r '.html_url' temp/gist_response.json 2>/dev/null || echo "Upload failed")
+        echo "Dashboard available at: $GIST_URL"
+        echo "GIST_URL=$GIST_URL" >> gist_url.txt
+      else
+        echo "GITHUB_TOKEN not set - skipping Gist upload"
+        echo "Set GITHUB_TOKEN in CI/CD variables to enable remote access"
+      fi
   artifacts:
     paths:
-      - public
-    expire_in: 30 days
+      - gist_url.txt
+    expire_in: 1 week
+    when: always
   rules:
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
