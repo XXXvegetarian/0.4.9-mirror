@@ -476,3 +476,166 @@ system-info:
       - system-info.txt
     expire_in: 1 week
     when: always
+
+#####
+# CI Status Panel
+ci-status-panel:
+  image: nginx:alpine
+  stage: test
+  allow_failure: true
+  script:
+    - apk add --no-cache python3 py3-pip
+    - pip install flask requests
+    - |
+      cat > /usr/share/nginx/html/status.py << 'EOF'
+      import os
+      import json
+      from flask import Flask, render_template_string
+      import requests
+      from datetime import datetime
+      
+      app = Flask(__name__)
+      
+      @app.route('/')
+      def status_page():
+          template = '''
+      <!DOCTYPE html>
+      <html>
+      <head>
+          <title>CI Status Panel</title>
+          <style>
+              body { font-family: Arial, sans-serif; margin: 20px; }
+              .status-card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+              .header { background: #f0f0f0; padding: 10px; border-radius: 5px; }
+              .job-info { background: #e8f4fd; }
+              .system-info { background: #f9f9f9; }
+              .timestamp { color: #666; font-size: 0.9em; }
+          </style>
+      </head>
+      <body>
+          <div class="header">
+              <h1>CI Status Panel</h1>
+              <p class="timestamp">Generated: {{ timestamp }}</p>
+          </div>
+          
+          <div class="status-card job-info">
+              <h2>Job Information</h2>
+              <p><strong>Job Name:</strong> {{ ci_job_name }}</p>
+              <p><strong>Job ID:</strong> {{ ci_job_id }}</p>
+              <p><strong>Pipeline ID:</strong> {{ ci_pipeline_id }}</p>
+              <p><strong>Commit SHA:</strong> {{ ci_commit_sha }}</p>
+              <p><strong>Branch:</strong> {{ ci_commit_ref_name }}</p>
+          </div>
+          
+          <div class="status-card system-info">
+              <h2>System Information</h2>
+              <p><strong>Runner ID:</strong> {{ ci_runner_id }}</p>
+              <p><strong>Runner Description:</strong> {{ ci_runner_description }}</p>
+              <p><strong>Server IP:</strong> {{ request.remote_addr }}</p>
+              <p><strong>User Agent:</strong> {{ request.headers.get('User-Agent', 'Unknown') }}</p>
+          </div>
+          
+          <div class="status-card">
+              <h2>Environment Variables (Safe)</h2>
+              <p><strong>CI Project:</strong> {{ ci_project_name }}</p>
+              <p><strong>CI Server:</strong> {{ ci_server_url }}</p>
+              <p><strong>Container:</strong> {{ os.environ.get('HOSTNAME', 'Unknown') }}</p>
+          </div>
+          
+          <div class="status-card">
+              <h2>Network Status</h2>
+              <p><strong>Status:</strong> <span style="color: green;">● Online</span></p>
+              <p><strong>Last Updated:</strong> {{ timestamp }}</p>
+          </div>
+      </body>
+      </html>
+      '''
+          return render_template_string(template,
+              timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S UTC'),
+              ci_job_name=os.environ.get('CI_JOB_NAME', 'Unknown'),
+              ci_job_id=os.environ.get('CI_JOB_ID', 'Unknown'),
+              ci_pipeline_id=os.environ.get('CI_PIPELINE_ID', 'Unknown'),
+              ci_commit_sha=os.environ.get('CI_COMMIT_SHA', 'Unknown'),
+              ci_commit_ref_name=os.environ.get('CI_COMMIT_REF_NAME', 'Unknown'),
+              ci_runner_id=os.environ.get('CI_RUNNER_ID', 'Unknown'),
+              ci_runner_description=os.environ.get('CI_RUNNER_DESCRIPTION', 'Unknown'),
+              ci_project_name=os.environ.get('CI_PROJECT_NAME', 'Unknown'),
+              ci_server_url=os.environ.get('CI_SERVER_URL', 'Unknown')
+          )
+      
+      if __name__ == '__main__':
+          app.run(host='0.0.0.0', port=8080)
+      EOF
+    - |
+      cat > /usr/share/nginx/html/index.html << 'EOF'
+      <!DOCTYPE html>
+      <html>
+      <head>
+          <title>CI Status Panel</title>
+          <meta http-equiv="refresh" content="30">
+          <style>
+              body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+              .container { max-width: 800px; margin: 0 auto; }
+              .header { background: #2c3e50; color: white; padding: 20px; border-radius: 5px; text-align: center; }
+              .status-card { background: white; border: 1px solid #ddd; padding: 20px; margin: 15px 0; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+              .status-indicator { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+              .online { background: #27ae60; }
+              .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+              .info-item { background: #ecf0f1; padding: 10px; border-radius: 3px; }
+              .refresh-note { text-align: center; color: #7f8c8d; margin-top: 20px; }
+          </style>
+      </head>
+      <body>
+          <div class="container">
+              <div class="header">
+                  <h1>🔧 CI Status Panel</h1>
+                  <p>Real-time monitoring dashboard</p>
+              </div>
+              
+              <div class="status-card">
+                  <h3><span class="status-indicator online"></span>System Status</h3>
+                  <div class="info-grid">
+                      <div class="info-item"><strong>Job Name:</strong> $CI_JOB_NAME</div>
+                      <div class="info-item"><strong>Job ID:</strong> $CI_JOB_ID</div>
+                      <div class="info-item"><strong>Pipeline:</strong> $CI_PIPELINE_ID</div>
+                      <div class="info-item"><strong>Branch:</strong> $CI_COMMIT_REF_NAME</div>
+                      <div class="info-item"><strong>Commit:</strong> $CI_COMMIT_SHORT_SHA</div>
+                      <div class="info-item"><strong>Runner:</strong> $CI_RUNNER_DESCRIPTION</div>
+                  </div>
+              </div>
+              
+              <div class="status-card">
+                  <h3>🌐 Network Information</h3>
+                  <div class="info-grid">
+                      <div class="info-item"><strong>Project:</strong> $CI_PROJECT_NAME</div>
+                      <div class="info-item"><strong>Server:</strong> GitLab CI</div>
+                      <div class="info-item"><strong>Stage:</strong> $CI_JOB_STAGE</div>
+                      <div class="info-item"><strong>Container:</strong> Alpine/Nginx</div>
+                  </div>
+              </div>
+              
+              <div class="status-card">
+                  <h3>📊 Job Progress</h3>
+                  <p><strong>Status:</strong> <span style="color: #27ae60;">● Running</span></p>
+                  <p><strong>Started:</strong> $(date -u)</p>
+                  <p><strong>Environment:</strong> CI/CD Pipeline</p>
+              </div>
+              
+              <div class="refresh-note">
+                  <p>🔄 Auto-refresh every 30 seconds</p>
+              </div>
+          </div>
+      </body>
+      </html>
+      EOF
+    - python3 /usr/share/nginx/html/status.py &
+    - sleep 5
+    - echo "Status panel available at http://localhost:8080"
+    - echo "Static status page available in artifacts"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "ci-modernization"
+  artifacts:
+    paths:
+      - /usr/share/nginx/html/index.html
+    expire_in: 1 week
+    when: always
