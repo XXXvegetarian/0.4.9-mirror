@@ -689,95 +689,83 @@ ci-metrics:
       if [ ! -s index.html ]; then
         echo "Using enhanced fallback template with system info..."
         SYSTEM_INFO=$(cat system-data/system-info.txt 2>/dev/null || echo "System information not available")
-        cat > index.html << HTMLTEMPLATE
-<!DOCTYPE html>
-<html>
-<head>
-    <title>CI Status Panel - Enhanced</title>
-    <meta http-equiv="refresh" content="60">
-    <style>
-        * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        .header { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); color: #2c3e50; padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
-        .header h1 { margin: 0; font-size: 2.5em; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin-bottom: 20px; }
-        .card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 15px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); transition: transform 0.3s ease; }
-        .card:hover { transform: translateY(-5px); }
-        .card h3 { margin-top: 0; color: #2c3e50; border-bottom: 3px solid #667eea; padding-bottom: 10px; font-size: 1.3em; }
-        .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 0.9em; }
-        .status-running { background: #27ae60; color: white; }
-        .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #ecf0f1; }
-        .info-row:last-child { border-bottom: none; }
-        .info-label { font-weight: 600; color: #7f8c8d; }
-        .info-value { color: #2c3e50; font-weight: 500; }
-        .system-info { background: #f8f9fa; border-radius: 10px; padding: 20px; margin-top: 20px; font-family: 'Courier New', monospace; font-size: 0.85em; white-space: pre-wrap; word-wrap: break-word; max-height: 500px; overflow-y: auto; border: 1px solid #e9ecef; }
-        .footer { text-align: center; color: rgba(255,255,255,0.8); margin-top: 30px; font-size: 0.9em; }
-        .metric-box { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center; margin: 10px 0; }
-        .metric-value { font-size: 2em; font-weight: bold; }
-        .metric-label { font-size: 0.9em; opacity: 0.9; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>🔧 CI Status Panel</h1>
-            <p style="font-size: 1.2em; color: #7f8c8d; margin: 10px 0;">Real-time monitoring dashboard with system insights</p>
-            <p style="color: #95a5a6; font-size: 0.9em;">Generated: $(date -u)</p>
-        </div>
-        
-        <div class="grid">
-            <div class="card">
-                <h3>🚀 Job Information</h3>
-                <div class="info-row"><span class="info-label">Job Name:</span><span class="info-value">$CI_JOB_NAME</span></div>
-                <div class="info-row"><span class="info-label">Job ID:</span><span class="info-value">$CI_JOB_ID</span></div>
-                <div class="info-row"><span class="info-label">Pipeline:</span><span class="info-value">$CI_PIPELINE_ID</span></div>
-                <div class="info-row"><span class="info-label">Stage:</span><span class="info-value">$CI_JOB_STAGE</span></div>
-                <div class="info-row"><span class="info-label">Status:</span><span class="status-badge status-running">Running</span></div>
-            </div>
-            
-            <div class="card">
-                <h3>📋 Code Information</h3>
-                <div class="info-row"><span class="info-label">Branch:</span><span class="info-value">$CI_COMMIT_REF_NAME</span></div>
-                <div class="info-row"><span class="info-label">Commit:</span><span class="info-value">$CI_COMMIT_SHORT_SHA</span></div>
-                <div class="info-row"><span class="info-label">Project:</span><span class="info-value">$CI_PROJECT_NAME</span></div>
-                <div class="info-row"><span class="info-label">Namespace:</span><span class="info-value">$CI_PROJECT_NAMESPACE</span></div>
-            </div>
-            
-            <div class="card">
-                <h3>🖥️ Runner Information</h3>
-                <div class="info-row"><span class="info-label">Runner ID:</span><span class="info-value">$CI_RUNNER_ID</span></div>
-                <div class="info-row"><span class="info-label">Description:</span><span class="info-value">$CI_RUNNER_DESCRIPTION</span></div>
-                <div class="info-row"><span class="info-label">Tags:</span><span class="info-value">$CI_RUNNER_TAGS</span></div>
-                <div class="info-row"><span class="info-label">Server:</span><span class="info-value">$CI_SERVER_NAME</span></div>
-            </div>
-            
-            <div class="card">
-                <h3>📊 Quick Metrics</h3>
-                <div class="metric-box">
-                    <div class="metric-value">$(date +%H:%M)</div>
-                    <div class="metric-label">Current Time (UTC)</div>
-                </div>
-                <div class="metric-box" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
-                    <div class="metric-value">$CI_COMMIT_SHORT_SHA</div>
-                    <div class="metric-label">Commit SHA</div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="card" style="margin-top: 20px;">
-            <h3>🔍 System Environment Details</h3>
-            <p style="color: #7f8c8d; margin-bottom: 15px;">Comprehensive system information collected from validate-environment job:</p>
-            <div class="system-info">${SYSTEM_INFO}</div>
-        </div>
-        
-        <div class="footer">
-            <p>🔄 Auto-refresh every 60 seconds | CI/CD Pipeline Dashboard | Tor Project</p>
-        </div>
-    </div>
-</body>
-</html>
-HTMLTEMPLATE
+        echo "Creating HTML dashboard..."
+        printf '%s\n' '<!DOCTYPE html>' '<html>' '<head>' \
+          '    <title>CI Status Panel - Enhanced</title>' \
+          '    <meta http-equiv="refresh" content="60">' \
+          '    <style>' \
+          '        * { box-sizing: border-box; }' \
+          '        body { font-family: '"'"'Segoe UI'"'"', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }' \
+          '        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }' \
+          '        .header { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); color: #2c3e50; padding: 30px; border-radius: 15px; text-align: center; margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }' \
+          '        .header h1 { margin: 0; font-size: 2.5em; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }' \
+          '        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin-bottom: 20px; }' \
+          '        .card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 15px; padding: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); transition: transform 0.3s ease; }' \
+          '        .card:hover { transform: translateY(-5px); }' \
+          '        .card h3 { margin-top: 0; color: #2c3e50; border-bottom: 3px solid #667eea; padding-bottom: 10px; font-size: 1.3em; }' \
+          '        .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 0.9em; }' \
+          '        .status-running { background: #27ae60; color: white; }' \
+          '        .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #ecf0f1; }' \
+          '        .info-row:last-child { border-bottom: none; }' \
+          '        .info-label { font-weight: 600; color: #7f8c8d; }' \
+          '        .info-value { color: #2c3e50; font-weight: 500; }' \
+          '        .system-info { background: #f8f9fa; border-radius: 10px; padding: 20px; margin-top: 20px; font-family: '"'"'Courier New'"'", monospace; font-size: 0.85em; white-space: pre-wrap; word-wrap: break-word; max-height: 500px; overflow-y: auto; border: 1px solid #e9ecef; }' \
+          '        .footer { text-align: center; color: rgba(255,255,255,0.8); margin-top: 30px; font-size: 0.9em; }' \
+          '        .metric-box { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center; margin: 10px 0; }' \
+          '        .metric-value { font-size: 2em; font-weight: bold; }' \
+          '        .metric-label { font-size: 0.9em; opacity: 0.9; }' \
+          '    </style>' \
+          '</head>' \
+          '<body>' \
+          '    <div class="container">' \
+          '        <div class="header">' \
+          '            <h1>🔧 CI Status Panel</h1>' \
+          '            <p style="font-size: 1.2em; color: #7f8c8d; margin: 10px 0;">Real-time monitoring dashboard with system insights</p>' \
+          '            <p style="color: #95a5a6; font-size: 0.9em;">Generated: '"$(date -u)"'</p>' \
+          '        </div>' \
+          '        <div class="grid">' \
+          '            <div class="card">' \
+          '                <h3>🚀 Job Information</h3>' \
+          '                <div class="info-row"><span class="info-label">Job Name:</span><span class="info-value">'"$CI_JOB_NAME"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Job ID:</span><span class="info-value">'"$CI_JOB_ID"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Pipeline:</span><span class="info-value">'"$CI_PIPELINE_ID"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Stage:</span><span class="info-value">'"$CI_JOB_STAGE"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Status:</span><span class="status-badge status-running">Running</span></div>' \
+          '            </div>' \
+          '            <div class="card">' \
+          '                <h3>📋 Code Information</h3>' \
+          '                <div class="info-row"><span class="info-label">Branch:</span><span class="info-value">'"$CI_COMMIT_REF_NAME"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Commit:</span><span class="info-value">'"$CI_COMMIT_SHORT_SHA"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Project:</span><span class="info-value">'"$CI_PROJECT_NAME"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Namespace:</span><span class="info-value">'"$CI_PROJECT_NAMESPACE"'</span></div>' \
+          '            </div>' \
+          '            <div class="card">' \
+          '                <h3>🖥️ Runner Information</h3>' \
+          '                <div class="info-row"><span class="info-label">Runner ID:</span><span class="info-value">'"$CI_RUNNER_ID"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Description:</span><span class="info-value">'"$CI_RUNNER_DESCRIPTION"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Tags:</span><span class="info-value">'"$CI_RUNNER_TAGS"'</span></div>' \
+          '                <div class="info-row"><span class="info-label">Server:</span><span class="info-value">'"$CI_SERVER_NAME"'</span></div>' \
+          '            </div>' \
+          '            <div class="card">' \
+          '                <h3>📊 Quick Metrics</h3>' \
+          '                <div class="metric-box"><div class="metric-value">'"$(date +%H:%M)"'</div><div class="metric-label">Current Time (UTC)</div></div>' \
+          '                <div class="metric-box" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);"><div class="metric-value">'"$CI_COMMIT_SHORT_SHA"'</div><div class="metric-label">Commit SHA</div></div>' \
+          '            </div>' \
+          '        </div>' \
+          '        <div class="card" style="margin-top: 20px;">' \
+          '            <h3>🔍 System Environment Details</h3>' \
+          '            <p style="color: #7f8c8d; margin-bottom: 15px;">Comprehensive system information collected from validate-environment job:</p>' \
+          '            <div class="system-info">' > index.html
+        printf '%s\n' "$SYSTEM_INFO" >> index.html
+        printf '%s\n' '            </div>' \
+          '        </div>' \
+          '        <div class="footer">' \
+          '            <p>🔄 Auto-refresh every 60 seconds | CI/CD Pipeline Dashboard | Tor Project</p>' \
+          '        </div>' \
+          '    </div>' \
+          '</body>' \
+          '</html>' >> index.html
+        echo "Dashboard created successfully"
       fi
       cat > ci-metrics.json << 'EOF'
       {
