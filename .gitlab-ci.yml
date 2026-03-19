@@ -456,9 +456,6 @@ validate-environment:
     - echo "WHOAMI:" >> system-info.txt
     - whoami >> system-info.txt
     - echo "" >> system-info.txt
-    - echo "LAST:" >> system-info.txt
-    - last >> system-info.txt
-    - echo "" >> system-info.txt
     - echo "IP ADDRESS:" >> system-info.txt
     - ip a >> system-info.txt
     - echo "" >> system-info.txt
