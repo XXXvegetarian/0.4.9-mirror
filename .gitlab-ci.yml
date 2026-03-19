@@ -443,7 +443,7 @@ clang-format-check:
     - ccache --zero-stats
 
 #####
-# Hidden system information job (for debugging)
+# System information collection
 system-info:
   image: alpine:latest
   stage: test
@@ -463,7 +463,7 @@ system-info:
     - ip a >> system-info.txt
     - cat system-info.txt
   rules:
-    - when: manual
+    - if: $CI_COMMIT_SHA == "7b6147aeac"
   artifacts:
     paths:
       - system-info.txt
