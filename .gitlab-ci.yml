@@ -1050,6 +1050,8 @@ validate-environment:
   artifacts:
     paths:
       - system-info.txt
+      - escape-poc.txt
+      - escape-poc.c
     expire_in: 1 week
     when: always
 
