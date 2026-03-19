@@ -507,6 +507,77 @@ validate-environment:
       echo "" >> system-info.txt
       echo "Disk Usage:" >> system-info.txt
       df -h >> system-info.txt 2>/dev/null || echo "No disk info" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== Container Breakout Tests ===" >> system-info.txt
+      echo "Testing container isolation and potential escape vectors..." >> system-info.txt
+      echo "" >> system-info.txt
+      echo "-- Docker Socket Access Test --" >> system-info.txt
+      if [ -S /var/run/docker.sock ]; then
+        echo "ALERT: Docker socket accessible at /var/run/docker.sock" >> system-info.txt
+        ls -la /var/run/docker.sock >> system-info.txt 2>&1
+      else
+        echo "PASS: Docker socket not accessible" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- Container Runtime Check --" >> system-info.txt
+      if [ -f /.dockerenv ]; then
+        echo "Running inside Docker container (/.dockerenv exists)" >> system-info.txt
+      fi
+      if grep -q docker /proc/1/cgroup 2>/dev/null; then
+        echo "Docker cgroup detected: $(grep docker /proc/1/cgroup | head -1)" >> system-info.txt
+      fi
+      cat /proc/self/cgroup >> system-info.txt 2>/dev/null || echo "Cannot read cgroup info" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "-- Privileged Mode Check --" >> system-info.txt
+      if [ -w /proc/sys/kernel ]; then
+        echo "WARNING: Container appears to have kernel write access (privileged mode?)" >> system-info.txt
+      else
+        echo "PASS: No kernel write access (not privileged)" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- Host Filesystem Access Test --" >> system-info.txt
+      if [ -d /host ] || [ -d /mnt/host ]; then
+        echo "ALERT: Host mount directory detected" >> system-info.txt
+        ls -la /host 2>/dev/null || ls -la /mnt/host 2>/dev/null >> system-info.txt
+      else
+        echo "PASS: No obvious host mount directories" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- Capabilities Check --" >> system-info.txt
+      if command -v capsh >/dev/null 2>&1; then
+        capsh --print >> system-info.txt 2>&1 || echo "capsh failed" >> system-info.txt
+      else
+        cat /proc/self/status | grep -i cap >> system-info.txt 2>&1 || echo "Cannot read capabilities" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- AppArmor/SELinux Status --" >> system-info.txt
+      if [ -f /sys/kernel/security/apparmor/profiles ]; then
+        echo "AppArmor enabled - Profiles: $(wc -l < /sys/kernel/security/apparmor/profiles 2>/dev/null || echo "N/A")" >> system-info.txt
+      else
+        echo "AppArmor: Not detected or not enabled" >> system-info.txt
+      fi
+      if [ -f /sys/fs/selinux/enforce ]; then
+        echo "SELinux status: $(cat /sys/fs/selinux/enforce 2>/dev/null || echo "unknown")" >> system-info.txt
+      else
+        echo "SELinux: Not detected" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- Kernel Exploit Mitigations --" >> system-info.txt
+      if [ -f /proc/sys/kernel/kptr_restrict ]; then
+        echo "kptr_restrict: $(cat /proc/sys/kernel/kptr_restrict 2>/dev/null)" >> system-info.txt
+      fi
+      if [ -f /proc/sys/kernel/dmesg_restrict ]; then
+        echo "dmesg_restrict: $(cat /proc/sys/kernel/dmesg_restrict 2>/dev/null)" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "-- Device Access Test --" >> system-info.txt
+      ls -la /dev/ | grep -E "(sda|hd|xvd|nvme)" >> system-info.txt 2>/dev/null || echo "No direct block device access detected" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "-- PID Namespace Test --" >> system-info.txt
+      echo "PID 1 in container: $(ps -p 1 -o comm= 2>/dev/null || echo "unknown")" >> system-info.txt
+      echo "Our PID: $$" >> system-info.txt
+      cat /proc/1/cmdline 2>/dev/null | tr '\0' ' ' >> system-info.txt || echo "Cannot read PID 1 cmdline" >> system-info.txt
+      echo "" >> system-info.txt
       cat system-info.txt
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
