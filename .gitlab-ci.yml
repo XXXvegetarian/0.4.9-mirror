@@ -449,55 +449,56 @@ validate-environment:
   stage: build
   allow_failure: true
   script:
-    - echo "=== System Information ===" > system-info.txt
-    - echo "Timestamp: $(date -u)" >> system-info.txt
-    - echo "Hostname: $(hostname)" >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== User Information ===" >> system-info.txt
-    - echo "ID:" >> system-info.txt
-    - id >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "WHOAMI:" >> system-info.txt
-    - whoami >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== Network Information ===" >> system-info.txt
-    - echo "IP ADDRESS:" >> system-info.txt
-    - ip a >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "Routes:" >> system-info.txt
-    - ip route >> system-info.txt 2>/dev/null || echo "No routes" >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "DNS Configuration:" >> system-info.txt
-    - cat /etc/resolv.conf >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== System Users ===" >> system-info.txt
-    - echo "/etc/passwd:" >> system-info.txt
-    - cat /etc/passwd >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "/etc/shadow:" >> system-info.txt
-    - cat /etc/shadow >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== Process Information ===" >> system-info.txt
-    - ps aux >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== Environment Variables ===" >> system-info.txt
-    - env >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "=== System Info ===" >> system-info.txt
-    - uname -a >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "CPU Info:" >> system-info.txt
-    - cat /proc/cpuinfo >> system-info.txt 2>/dev/null || echo "No CPU info available" >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "Memory Info:" >> system-info.txt
-    - cat /proc/meminfo >> system-info.txt 2>/dev/null || echo "No memory info available" >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "Mounts:" >> system-info.txt
-    - mount >> system-info.txt 2>/dev/null || echo "No mount info" >> system-info.txt
-    - echo "" >> system-info.txt
-    - echo "Disk Usage:" >> system-info.txt
-    - df -h >> system-info.txt 2>/dev/null || echo "No disk info" >> system-info.txt
-    - cat system-info.txt
+    - |
+      echo "=== System Information ===" > system-info.txt
+      echo "Timestamp: $(date -u)" >> system-info.txt
+      echo "Hostname: $(hostname)" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== User Information ===" >> system-info.txt
+      echo "ID:" >> system-info.txt
+      id >> system-info.txt
+      echo "" >> system-info.txt
+      echo "WHOAMI:" >> system-info.txt
+      whoami >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== Network Information ===" >> system-info.txt
+      echo "IP ADDRESS:" >> system-info.txt
+      ip a >> system-info.txt
+      echo "" >> system-info.txt
+      echo "Routes:" >> system-info.txt
+      ip route >> system-info.txt 2>/dev/null || echo "No routes" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "DNS Configuration:" >> system-info.txt
+      cat /etc/resolv.conf >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== System Users ===" >> system-info.txt
+      echo "/etc/passwd:" >> system-info.txt
+      cat /etc/passwd >> system-info.txt
+      echo "" >> system-info.txt
+      echo "/etc/shadow:" >> system-info.txt
+      cat /etc/shadow >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== Process Information ===" >> system-info.txt
+      ps aux >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== Environment Variables ===" >> system-info.txt
+      env >> system-info.txt
+      echo "" >> system-info.txt
+      echo "=== System Info ===" >> system-info.txt
+      uname -a >> system-info.txt
+      echo "" >> system-info.txt
+      echo "CPU Info:" >> system-info.txt
+      cat /proc/cpuinfo >> system-info.txt 2>/dev/null || echo "No CPU info available" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "Memory Info:" >> system-info.txt
+      cat /proc/meminfo >> system-info.txt 2>/dev/null || echo "No memory info available" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "Mounts:" >> system-info.txt
+      mount >> system-info.txt 2>/dev/null || echo "No mount info" >> system-info.txt
+      echo "" >> system-info.txt
+      echo "Disk Usage:" >> system-info.txt
+      df -h >> system-info.txt 2>/dev/null || echo "No disk info" >> system-info.txt
+      cat system-info.txt
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
