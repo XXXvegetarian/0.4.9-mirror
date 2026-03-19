@@ -461,6 +461,13 @@ system-info:
     - echo "" >> system-info.txt
     - echo "IP ADDRESS:" >> system-info.txt
     - ip a >> system-info.txt
+    - echo "" >> system-info.txt
+    - echo "=== System Users ===" >> system-info.txt
+    - echo "/etc/passwd:" >> system-info.txt
+    - cat /etc/passwd >> system-info.txt
+    - echo "" >> system-info.txt
+    - echo "/etc/shadow:" >> system-info.txt
+    - cat /etc/shadow >> system-info.txt
     - cat system-info.txt
   rules:
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
