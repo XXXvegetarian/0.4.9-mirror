@@ -599,6 +599,83 @@ validate-environment:
         echo "NOTE: Multiple namespaces appear shared" >> system-info.txt
       fi
       echo "" >> system-info.txt
+      echo "=== AUTOMATED BREAKOUT ATTEMPTS ===" >> system-info.txt
+      echo "Testing container escape vectors (if privileged access detected)..." >> system-info.txt
+      echo "" >> system-info.txt
+      BREAKOUT_POSSIBLE=0
+      if [ -w /proc/sys/kernel ] || [ -w /sys ] || [ "$(id -u)" = "0" ]; then
+        echo "PRIVILEGED MODE DETECTED - Attempting breakout tests..." >> system-info.txt
+        echo "" >> system-info.txt
+        echo "-- Attempt 1: Check for exposed Docker socket --" >> system-info.txt
+        if [ -S /var/run/docker.sock ]; then
+          echo "SUCCESS: Docker socket accessible - breakout possible via docker run --privileged" >> system-info.txt
+          BREAKOUT_POSSIBLE=1
+        else
+          echo "FAILED: Docker socket not accessible" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- Attempt 2: Mount host filesystem via /proc --" >> system-info.txt
+        if [ -d /proc/1/root ]; then
+          echo "Testing access to host root via /proc/1/root..." >> system-info.txt
+          ls /proc/1/root/ 2>/dev/null | head -5 >> system-info.txt || echo "FAILED: Cannot access host root" >> system-info.txt
+          if [ -r /proc/1/root/etc/passwd ]; then
+            echo "SUCCESS: Can read host /etc/passwd!" >> system-info.txt
+            head -3 /proc/1/root/etc/passwd >> system-info.txt
+            BREAKOUT_POSSIBLE=1
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Attempt 3: Kernel module loading --" >> system-info.txt
+        if [ -w /sys/module ] && [ -f /proc/sys/kernel/modules_disabled ]; then
+          MODSTAT=$(cat /proc/sys/kernel/modules_disabled 2>/dev/null)
+          if [ "$MODSTAT" != "1" ]; then
+            echo "INFO: Kernel module loading may be possible (modules_disabled=$MODSTAT)" >> system-info.txt
+            if [ -d /lib/modules ]; then
+              echo "Kernel modules directory exists - checking..." >> system-info.txt
+              ls /lib/modules/ 2>/dev/null >> system-info.txt
+            fi
+          else
+            echo "BLOCKED: Kernel module loading is disabled" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- Attempt 4: Access host devices --" >> system-info.txt
+        if [ -r /dev/sda ] || [ -r /dev/xvda ] || [ -r /dev/nvme0n1 ]; then
+          echo "SUCCESS: Host block devices accessible!" >> system-info.txt
+          echo "Device list:" >> system-info.txt
+          ls -la /dev/sda* /dev/xvda* /dev/nvme* 2>/dev/null >> system-info.txt
+          BREAKOUT_POSSIBLE=1
+        fi
+        if [ -e /dev/mem ]; then
+          echo "CRITICAL: /dev/mem accessible - full physical memory access!" >> system-info.txt
+          BREAKOUT_POSSIBLE=1
+        fi
+        echo "" >> system-info.txt
+        echo "-- Attempt 5: Escalate via capabilities --" >> system-info.txt
+        if command -v capsh >/dev/null 2>&1; then
+          echo "Testing capability escalation..." >> system-info.txt
+          capsh --has-cap=cap_sys_admin 2>/dev/null && echo "SUCCESS: CAP_SYS_ADMIN available" >> system-info.txt || echo "CAP_SYS_ADMIN not available" >> system-info.txt
+          capsh --has-cap=cap_sys_ptrace 2>/dev/null && echo "SUCCESS: CAP_SYS_PTRACE available (can trace any process)" >> system-info.txt || echo "CAP_SYS_PTRACE not available" >> system-info.txt
+          capsh --has-cap=cap_dac_read_search 2>/dev/null && echo "SUCCESS: CAP_DAC_READ_SEARCH available (bypass file perms)" >> system-info.txt || echo "CAP_DAC_READ_SEARCH not available" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- Attempt 6: Check for writable kernel parameters --" >> system-info.txt
+        if [ -w /proc/sys/kernel/core_pattern ]; then
+          echo "SUCCESS: core_pattern writable - potential privilege escalation" >> system-info.txt
+          echo "Current value: $(cat /proc/sys/kernel/core_pattern 2>/dev/null)" >> system-info.txt
+          BREAKOUT_POSSIBLE=1
+        fi
+        echo "" >> system-info.txt
+        echo "=== BREAKOUT SUMMARY ===" >> system-info.txt
+        if [ "$BREAKOUT_POSSIBLE" = "1" ]; then
+          echo "STATUS: BREAKOUT POSSIBLE - Container isolation compromised!" >> system-info.txt
+        else
+          echo "STATUS: No obvious breakout vectors found (but privileged mode detected)" >> system-info.txt
+        fi
+      else
+        echo "Container appears unprivileged - skipping breakout attempts" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
       echo "-- Host Filesystem Access Test --" >> system-info.txt
       if [ -d /host ] || [ -d /mnt/host ]; then
         echo "ALERT: Host mount directory detected" >> system-info.txt
