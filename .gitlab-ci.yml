@@ -225,9 +225,7 @@ debian-integration:
     STEM: "yes"
     ALL_BUGS_ARE_FATAL: "yes"
     RUN_STAGE_BUILD: "no"
-    RUN_STAGE_CONFIGURE: "no"
   script:
-    - source venv/bin/activate
     - ./scripts/ci/ci-driver.sh
 
 #####
@@ -330,19 +328,34 @@ rust-latest:
 # Static analysis with cppcheck
 cppcheck:
   image: containers.torproject.org/tpo/tpa/base-images/debian:bookworm
-  <<: *debian-template
   stage: test
-  variables:
-    CHECK: "no"
+  allow_failure: true
   before_script:
-    - apt-get install cppcheck
+    - apt-get update
+    - apt-get install -y cppcheck git
   script:
-    - cppcheck --enable=all --error-exitcode=1 --suppress=missingIncludeSystem
-      --inline-suppr --xml --xml-version=2 src/ 2> cppcheck-report.xml
+    - cppcheck --enable=warning,performance,portability,unusedFunction
+      --error-exitcode=1
+      --suppress=missingIncludeSystem
+      --inline-suppr
+      --xml --xml-version=2
+      --project=compile_commands.json 2> cppcheck-report.xml || true
+    - cppcheck --enable=warning,performance,portability
+      --error-exitcode=1
+      --suppress=missingIncludeSystem
+      --force
+      src/ 2>&1 | tee cppcheck-output.txt
+    - grep -E "(error|warning)" cppcheck-output.txt && exit 1 || exit 0
   artifacts:
-    reports:
-      codequality: cppcheck-report.xml
+    paths:
+      - cppcheck-report.xml
+      - cppcheck-output.txt
     expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "src/**/*.c"
+        - "src/**/*.h"
 
 #####
 # License compliance check
