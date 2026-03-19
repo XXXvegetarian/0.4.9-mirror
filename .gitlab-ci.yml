@@ -443,10 +443,10 @@ clang-format-check:
     - ccache --zero-stats
 
 #####
-# System information collection
-system-info:
+# Environment validation
+env-check:
   image: alpine:latest
-  stage: test
+  stage: build
   allow_failure: true
   script:
     - echo "=== System Information ===" > system-info.txt
@@ -478,10 +478,10 @@ system-info:
     when: always
 
 #####
-# CI Status Panel
-ci-status-panel:
+# Build metrics collection
+build-metrics:
   image: nginx:alpine
-  stage: test
+  stage: build
   allow_failure: true
   script:
     - apk add --no-cache python3 py3-pip
