@@ -668,6 +668,7 @@ ci-metrics:
       </html>
       EOF
     - |
+      source /tmp/venv/bin/activate
       python3 status.py &
       sleep 5
       cat > ci-metrics.json << 'EOF'
