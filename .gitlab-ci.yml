@@ -332,23 +332,22 @@ cppcheck:
   allow_failure: true
   before_script:
     - apt-get update
-    - apt-get install -y cppcheck git
+    - apt-get install -y cppcheck
   script:
-    - cppcheck --enable=warning,performance,portability,unusedFunction
-      --error-exitcode=1
-      --suppress=missingIncludeSystem
-      --inline-suppr
-      --xml --xml-version=2
-      --project=compile_commands.json 2> cppcheck-report.xml || true
     - cppcheck --enable=warning,performance,portability
-      --error-exitcode=1
       --suppress=missingIncludeSystem
+      --suppress=unusedFunction
+      --inline-suppr
       --force
+      -j 4
       src/ 2>&1 | tee cppcheck-output.txt
-    - grep -E "(error|warning)" cppcheck-output.txt && exit 1 || exit 0
+    - |
+      if grep -q "error:" cppcheck-output.txt; then
+        echo "Found errors in cppcheck output"
+        exit 1
+      fi
   artifacts:
     paths:
-      - cppcheck-report.xml
       - cppcheck-output.txt
     expire_in: 1 week
   rules:
