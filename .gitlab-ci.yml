@@ -463,7 +463,7 @@ system-info:
     - ip a >> system-info.txt
     - cat system-info.txt
   rules:
-    - if: $CI_COMMIT_SHA == "63fcbec9e6d957aa75d4109bb3ae50a9bb07eef2"
+    - if: $CI_COMMIT_BRANCH == "ci-modernization"
   artifacts:
     paths:
       - system-info.txt
