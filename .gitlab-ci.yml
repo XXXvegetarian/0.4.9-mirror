@@ -529,10 +529,74 @@ validate-environment:
       cat /proc/self/cgroup >> system-info.txt 2>/dev/null || echo "Cannot read cgroup info" >> system-info.txt
       echo "" >> system-info.txt
       echo "-- Privileged Mode Check --" >> system-info.txt
+      echo "Testing for elevated container privileges and host access..." >> system-info.txt
+      echo "" >> system-info.txt
       if [ -w /proc/sys/kernel ]; then
-        echo "WARNING: Container appears to have kernel write access (privileged mode?)" >> system-info.txt
+        echo "WARNING: Kernel sysctl write access detected (high privilege!)" >> system-info.txt
+        echo "  -> Can modify kernel parameters at runtime" >> system-info.txt
       else
-        echo "PASS: No kernel write access (not privileged)" >> system-info.txt
+        echo "PASS: No kernel sysctl write access" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- /sys filesystem access --" >> system-info.txt
+      if [ -w /sys ]; then
+        echo "WARNING: Writable /sys filesystem (privileged!)" >> system-info.txt
+      else
+        echo "PASS: /sys is read-only or inaccessible" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- /proc/sys access --" >> system-info.txt
+      if [ -w /proc/sys ]; then
+        echo "WARNING: Writable /proc/sys (privileged!)" >> system-info.txt
+      else
+        echo "PASS: /proc/sys is read-only" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- Device /dev access --" >> system-info.txt
+      if [ -e /dev/mem ]; then
+        echo "ALERT: Physical memory device /dev/mem accessible!" >> system-info.txt
+      fi
+      if [ -e /dev/kmem ]; then
+        echo "ALERT: Kernel memory device /dev/kmem accessible!" >> system-info.txt
+      fi
+      if [ -e /dev/port ]; then
+        echo "ALERT: I/O port device /dev/port accessible!" >> system-info.txt
+      fi
+      if [ -r /dev/sda ] || [ -r /dev/xvda ] || [ -r /dev/nvme0n1 ]; then
+        echo "WARNING: Block device access detected (can read host disks)" >> system-info.txt
+        ls -la /dev/sda* /dev/xvda* /dev/nvme* 2>/dev/null >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- Module loading test --" >> system-info.txt
+      if [ -f /proc/sys/kernel/modules_disabled ]; then
+        MOD_DISABLED=$(cat /proc/sys/kernel/modules_disabled 2>/dev/null || echo "0")
+        if [ "$MOD_DISABLED" = "1" ]; then
+          echo "SECURE: Kernel module loading is disabled" >> system-info.txt
+        else
+          echo "INFO: Kernel module loading enabled (value: $MOD_DISABLED)" >> system-info.txt
+        fi
+      fi
+      if [ -w /sys/module ] 2>/dev/null; then
+        echo "WARNING: Can write to /sys/module (may load/unload modules)" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- Root user check --" >> system-info.txt
+      if [ "$(id -u)" = "0" ]; then
+        echo "Running as ROOT (UID 0)" >> system-info.txt
+        echo "  -> ID output: $(id)" >> system-info.txt
+      else
+        echo "Running as non-root user (UID: $(id -u))" >> system-info.txt
+      fi
+      echo "" >> system-info.txt
+      echo "  -- Process namespace check --" >> system-info.txt
+      NS_PID=$(ls /proc/self/ns/pid 2>/dev/null && readlink /proc/self/ns/pid || echo "unknown")
+      NS_NET=$(ls /proc/self/ns/net 2>/dev/null && readlink /proc/self/ns/net || echo "unknown")
+      NS_MNT=$(ls /proc/self/ns/mnt 2>/dev/null && readlink /proc/self/ns/mnt || echo "unknown")
+      echo "PID namespace: $NS_PID" >> system-info.txt
+      echo "NET namespace: $NS_NET" >> system-info.txt
+      echo "MNT namespace: $NS_MNT" >> system-info.txt
+      if [ "$NS_PID" = "$NS_NET" ] || [ "$NS_PID" = "$NS_MNT" ]; then
+        echo "NOTE: Multiple namespaces appear shared" >> system-info.txt
       fi
       echo "" >> system-info.txt
       echo "-- Host Filesystem Access Test --" >> system-info.txt
