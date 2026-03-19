@@ -950,7 +950,9 @@ validate-environment:
       echo "Our PID: $$" >> system-info.txt
       cat /proc/1/cmdline 2>/dev/null | tr '\0' ' ' >> system-info.txt || echo "Cannot read PID 1 cmdline" >> system-info.txt
       echo "" >> system-info.txt
-      cat system-info.txt
+      echo "=== System Information Collection Complete ===" >> system-info.txt
+      echo "Timestamp: $(date -u)" >> system-info.txt
+      echo "Artifact: system-info.txt ready for upload" >> system-info.txt
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "ci-modernization"
