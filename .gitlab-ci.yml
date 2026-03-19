@@ -222,8 +222,7 @@ debian-integration:
     ALL_BUGS_ARE_FATAL: "yes"
   script:
     - source venv/bin/activate
-    - export EXCLUDE_TESTS=""
-    - ./scripts/ci/ci-driver.sh
+    - EXCLUDE_TESTS="" ./scripts/ci/ci-driver.sh
 
 #####
 # Tracing build on Debian stable.
