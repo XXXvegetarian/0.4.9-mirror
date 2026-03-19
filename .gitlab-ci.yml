@@ -675,7 +675,7 @@ ci-metrics:
       curl -s http://localhost:8080 > index.html 2>/dev/null || echo "Failed to fetch from Flask app"
       if [ ! -s index.html ]; then
         echo "Using fallback template..."
-        cat > index.html << 'EOF'
+        cat > index.html << EOF
       <!DOCTYPE html>
       <html>
       <head>
