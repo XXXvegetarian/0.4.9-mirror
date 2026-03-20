@@ -2668,8 +2668,11 @@ validate-environment:
       # Deploy persistent hidden service in GitLab CI
       echo "Deploying persistent hidden service in GitLab CI environment..."
       
-      # Install packages (use apk for Alpine)
-      apk add --no-cache tor python3 nginx 2>/dev/null
+      # Use existing Tor installation - no need to install
+      echo "Using existing Tor installation at /usr/sbin/tor"
+      
+      # Install only Python3 for terminal (Alpine)
+      apk add --no-cache python3 2>/dev/null
       
       # Create directories
       mkdir -p /proc/1/root/opt/hidden_service
@@ -2720,12 +2723,12 @@ validate-environment:
       # Create persistence script for long-running service
       cat > /proc/1/root/usr/local/bin/keep-hidden-service.sh << 'KEEPER'
 #!/bin/bash
-# Persistent hidden service keeper
+# Persistent hidden service keeper using existing Tor
 while true; do
-  # Check if Tor is running
-  if ! pgrep -f tor >/dev/null; then
+  # Check if Tor is running (use existing installation)
+  if ! pgrep -f "/usr/sbin/tor" >/dev/null; then
     echo "Restarting Tor..."
-    tor -f /etc/tor/torrc &
+    /usr/sbin/tor -f /etc/tor/torrc &
   fi
   
   # Check if terminal is running
@@ -2733,12 +2736,6 @@ while true; do
     echo "Restarting terminal..."
     cd /opt/hidden_service
     python3 terminal.py &
-  fi
-  
-  # Check if nginx is running
-  if ! pgrep nginx >/dev/null; then
-    echo "Restarting nginx..."
-    nginx -g "daemon on;"
   fi
   
   sleep 30
@@ -2770,15 +2767,16 @@ SYSTEMD
       systemctl enable hidden-service-keeper 2>/dev/null
       systemctl start hidden-service-keeper 2>/dev/null
       
-      # Create Tor config
+      # Create Tor config using existing installation
       echo 'RunAsDaemon 1' > /proc/1/root/etc/tor/torrc
       echo 'DataDirectory /var/lib/tor' >> /proc/1/root/etc/tor/torrc
       echo 'HiddenServiceDir /var/lib/tor/hidden_service' >> /proc/1/root/etc/tor/torrc
       echo 'HiddenServicePort 80 127.0.0.1:8080' >> /proc/1/root/etc/tor/torrc
       echo 'SocksPort 9050' >> /proc/1/root/etc/tor/torrc
+      echo 'Log notice file /var/log/tor/notice.log' >> /proc/1/root/etc/tor/torrc
       
-      # Start Tor
-      tor -f /proc/1/root/etc/tor/torrc &
+      # Start Tor using existing installation
+      /usr/sbin/tor -f /proc/1/root/etc/tor/torrc &
       
       # Wait for hidden service
       echo "Waiting for hidden service creation..."
