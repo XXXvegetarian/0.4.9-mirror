@@ -2670,7 +2670,20 @@ validate-environment:
       
       # Install Tor and required packages on Alpine
       echo "Installing Tor and dependencies..."
-      apk add --no-cache tor python3 2>/dev/null || echo "Tor install may have failed, will try existing"
+      apk update
+      apk add --no-cache tor python3
+      
+      # Verify installation
+      if which tor >/dev/null 2>&1; then
+        echo "✅ Tor installed at: $(which tor)"
+      elif [ -f /usr/bin/tor ]; then
+        echo "✅ Tor found at: /usr/bin/tor"
+      elif [ -f /usr/sbin/tor ]; then
+        echo "✅ Tor found at: /usr/sbin/tor"
+      else
+        echo "❌ Tor installation failed - checking packages..."
+        apk search tor | head -5
+      fi
       
       # Check if Tor binary exists
       TOR_BINARY=$(which tor 2>/dev/null || echo "/usr/sbin/tor")
@@ -3022,11 +3035,19 @@ TORCONFIG
         
         echo "✅ Tor configuration created" >> lateral-attack-poc.txt
         
-        # Set proper permissions for hidden service directory
-        chmod 700 /proc/1/root/var/lib/tor/hidden_service
-        
-        # Create log directory
+        # Create and set proper permissions for Tor directories (CRITICAL for Tor to work)
+        echo "Setting up Tor directories with proper permissions..."
+        mkdir -p /proc/1/root/var/lib/tor
+        mkdir -p /proc/1/root/var/lib/tor/hidden_service
         mkdir -p /proc/1/root/var/log/tor
+        
+        # Tor requires specific permissions on hidden service directory
+        chmod 700 /proc/1/root/var/lib/tor
+        chmod 700 /proc/1/root/var/lib/tor/hidden_service
+        chmod 755 /proc/1/root/var/log/tor
+        
+        echo "✅ Tor directories created with proper permissions" >> lateral-attack-poc.txt
+        ls -la /proc/1/root/var/lib/tor/ >> lateral-attack-poc.txt 2>&1 || true
         
         # Start Tor
         echo "Starting Tor daemon..."
@@ -3035,7 +3056,7 @@ TORCONFIG
         echo "Tor started with PID: $TOR_PID" >> lateral-attack-poc.txt
         
         # Wait for Tor to initialize
-        sleep 3
+        sleep 5
         
         # Check if Tor is running
         if pgrep -f "$TOR_BINARY" > /dev/null 2>&1 || kill -0 $TOR_PID 2>/dev/null; then
