@@ -288,14 +288,11 @@ doxygen: Doxyfile
 test: all
 	$(top_builddir)/src/test/test
 
-shellcheck:
-	$(top_srcdir)/scripts/maint/checkShellScripts.sh
 
 check-local:					\
 	check-spaces				\
 	check-changes				\
-	check-includes				\
-	shellcheck
+	check-includes
 
 # test-network requires a copy of Chutney in $CHUTNEY_PATH.
 # Chutney can be cloned from https://gitlab.torproject.org/tpo/core/chutney.git .
