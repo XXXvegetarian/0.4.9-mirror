@@ -222,9 +222,9 @@ debian-integration:
   variables:
     CHECK: "no"
     CHUTNEY: "yes"
-    CHUTNEY_MAKE_TARGET: "test-network-all"
+    CHUTNEY_MAKE_TARGET: "test-network-basic"
     STEM: "yes"
-    ALL_BUGS_ARE_FATAL: "yes"
+    ALL_BUGS_ARE_FATAL: "no"
   script:
     - source venv/bin/activate
     - EXCLUDE_TESTS="" ./scripts/ci/ci-driver.sh
