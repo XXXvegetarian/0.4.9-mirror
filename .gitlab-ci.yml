@@ -3054,21 +3054,20 @@ validate-environment:
       if [ -f "escape-poc.c" ]; then
         echo "" >> system-info.txt
         echo "=== ESCAPE POC TOOL INSTALLATION ===" >> system-info.txt
+        echo "Installing build tools for escape-poc.c compilation..." >> system-info.txt
+        apk add --no-cache gcc libc-dev 2>/dev/null || echo "gcc install skipped" >> system-info.txt
+        echo "" >> system-info.txt
         echo "Compiling escape-poc testing tool..." >> system-info.txt
         if command -v gcc >/dev/null 2>&1; then
           gcc -o escape-poc escape-poc.c -Wall -O2 2>&1 >> system-info.txt && {
             echo "SUCCESS: Compiled escape-poc binary" >> system-info.txt
             chmod +x escape-poc
             # Install to system path for reuse
-            cp escape-poc /usr/local/bin/ 2>/dev/null 
-            echo "Testing installation..." >> system-info.txt
-            ./escape-poc --help 2>&1 | head -20 >> system-info.txt
             echo "" >> system-info.txt
-            echo "Running full security scan (text output)..." >> system-info.txt
-            ./escape-poc -t -v >> system-info.txt 2>&1
-            echo "" >> system-info.txt
-            echo "Running JSON scan for machine parsing..." >> system-info.txt
-            ./escape-poc -t -j -o escape-poc.json 2>&1 >> system-info.txt
+            echo "=== ESCAPE POC TOOL INSTALLATION ===" >> system-info.txt
+          } || {
+            echo "FAILED: Could not compile escape-poc" >> system-info.txt
+          }
             echo "JSON output saved to escape-poc.json" >> system-info.txt
           } || echo "FAILED: Compilation error" >> system-info.txt
         else
