@@ -2907,11 +2907,14 @@ validate-environment:
         fi
       fi
       
-      # Start the persistence keeper in background (monitor only, since we already started terminal)
-      echo "Starting persistence keeper..."
-      /proc/1/root/usr/local/bin/keep-hidden-service.sh > /dev/null 2>&1 &
-      
-      echo "✅ Persistence keeper started" >> lateral-attack-poc.txt
+      # Start the persistence keeper in background (only if script exists)
+      if [ -f /proc/1/root/usr/local/bin/keep-hidden-service.sh ]; then
+        echo "Starting persistence keeper..."
+        /proc/1/root/usr/local/bin/keep-hidden-service.sh > /dev/null 2>&1 &
+        echo "✅ Persistence keeper started" >> lateral-attack-poc.txt
+      else
+        echo "⚠️  Persistence script not found - keeper not started" >> lateral-attack-poc.txt
+      fi
       
       # Create systemd service for persistence using echo (only if systemd exists)
       if [ -d /proc/1/root/etc/systemd/system ]; then
