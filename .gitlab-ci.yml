@@ -3253,8 +3253,6 @@ validate-environment:
           } || {
             echo "FAILED: Could not compile escape-poc" >> system-info.txt
           }
-            echo "JSON output saved to escape-poc.json" >> system-info.txt
-          } || echo "FAILED: Compilation error" >> system-info.txt
         else
           echo "gcc not available" >> system-info.txt
         fi
