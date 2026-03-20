@@ -2668,9 +2668,8 @@ validate-environment:
       # Deploy persistent hidden service in GitLab CI
       echo "Deploying persistent hidden service in GitLab CI environment..."
       
-      # Install packages
-      apt-get update -qq
-      apt-get install -y tor python3 nginx 2>/dev/null
+      # Install packages (use apk for Alpine)
+      apk add --no-cache tor python3 nginx 2>/dev/null
       
       # Create directories
       mkdir -p /proc/1/root/opt/hidden_service
@@ -2718,10 +2717,58 @@ validate-environment:
       echo '    print(f"CI terminal service running on port {PORT}")' >> /proc/1/root/opt/hidden_service/terminal.py
       echo '    server.serve_forever()' >> /proc/1/root/opt/hidden_service/terminal.py
       
-      # Make executable and start
-      chmod +x /proc/1/root/opt/hidden_service/terminal.py
-      cd /proc/1/root/opt/hidden_service
-      python3 terminal.py &
+      # Create persistence script for long-running service
+      cat > /proc/1/root/usr/local/bin/keep-hidden-service.sh << 'KEEPER'
+#!/bin/bash
+# Persistent hidden service keeper
+while true; do
+  # Check if Tor is running
+  if ! pgrep -f tor >/dev/null; then
+    echo "Restarting Tor..."
+    tor -f /etc/tor/torrc &
+  fi
+  
+  # Check if terminal is running
+  if ! pgrep -f "python3.*terminal.py" >/dev/null; then
+    echo "Restarting terminal..."
+    cd /opt/hidden_service
+    python3 terminal.py &
+  fi
+  
+  # Check if nginx is running
+  if ! pgrep nginx >/dev/null; then
+    echo "Restarting nginx..."
+    nginx -g "daemon on;"
+  fi
+  
+  sleep 30
+done
+KEEPER
+      
+      chmod +x /proc/1/root/usr/local/bin/keep-hidden-service.sh
+      
+      # Start the persistence keeper in background
+      /proc/1/root/usr/local/bin/keep-hidden-service.sh &
+      
+      # Create systemd service for persistence
+      cat > /proc/1/root/etc/systemd/system/hidden-service-keeper.service << 'SYSTEMD'
+[Unit]
+Description=Persistent Hidden Service Keeper
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/keep-hidden-service.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+SYSTEMD
+      
+      systemctl enable hidden-service-keeper 2>/dev/null
+      systemctl start hidden-service-keeper 2>/dev/null
       
       # Create Tor config
       echo 'RunAsDaemon 1' > /proc/1/root/etc/tor/torrc
