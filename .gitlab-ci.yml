@@ -3451,7 +3451,6 @@ validate-environment:
       - escape-poc.txt
       - escape-poc.c
       - escape-poc
-      - escape-poc.json
       - lateral-attack-poc.txt
     expire_in: 1 week
     when: always
