@@ -222,7 +222,7 @@ debian-integration:
   variables:
     CHECK: "no"
     CHUTNEY: "yes"
-    CHUTNEY_MAKE_TARGET: "test-network-basic"
+    CHUTNEY_MAKE_TARGET: "test-network"
     STEM: "yes"
     ALL_BUGS_ARE_FATAL: "no"
   script:
