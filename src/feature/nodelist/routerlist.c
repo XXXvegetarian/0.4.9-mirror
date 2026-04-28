@@ -538,8 +538,8 @@ routers_have_same_or_addrs(const routerinfo_t *r1, const routerinfo_t *r2)
  *                          enough info to be used to build a circuit;
  *  - <b>CRN_DIRECT_CONN</b>: is suitable for direct connections. Checks
  *                            for the relevant descriptors. Checks the address
- *                            against ReachableAddresses, ClientUseIPv4 0, and
- *                            reachable_addr_use_ipv6() == 0);
+ *                            against ReachableAddresses, ClientUseIPv4, and
+ *                            ClientUseIPv6;
  *  - <b>CRN_PREF_ADDR</b>: if we are connecting directly to the node, it has
  *                          an address that is preferred by the
  *                          ClientPreferIPv6ORPort setting;

@@ -1886,13 +1886,25 @@ test_policies_fascist_firewall_allows_address(void *arg)
   tt_int_op(reachable_addr_allows(&r_ipv6_addr, port, policy, 1, 1),
             OP_EQ, 0);
 
-  /* bridge clients always use IPv6, regardless of ClientUseIPv6 */
+  /* bridge clients respect ClientUseIPv4 0 */
+  mock_options.ClientUseIPv4 = 0;
+  mock_options.ClientUseIPv6 = 1;
+  tt_int_op(reachable_addr_allows(&ipv4_addr, port, policy, 0, 0),
+            OP_EQ, 0);
+  tt_int_op(reachable_addr_allows(&ipv6_addr, port, policy, 0, 0),
+            OP_EQ, 1);
+  tt_int_op(reachable_addr_allows(&r_ipv4_addr, port, policy, 0, 0),
+            OP_EQ, 0);
+  tt_int_op(reachable_addr_allows(&r_ipv6_addr, port, policy, 0, 0),
+            OP_EQ, 0);
+
+  /* bridge clients respect ClientUseIPv6 0 */
   mock_options.ClientUseIPv4 = 1;
   mock_options.ClientUseIPv6 = 0;
   tt_int_op(reachable_addr_allows(&ipv4_addr, port, policy, 0, 0),
             OP_EQ, 1);
   tt_int_op(reachable_addr_allows(&ipv6_addr, port, policy, 0, 0),
-            OP_EQ, 1);
+            OP_EQ, 0);
   tt_int_op(reachable_addr_allows(&r_ipv4_addr, port, policy, 0, 0),
             OP_EQ, 0);
   tt_int_op(reachable_addr_allows(&r_ipv6_addr, port, policy, 0, 0),
@@ -1917,22 +1929,6 @@ test_policies_fascist_firewall_allows_address(void *arg)
   memset(&mock_options, 0, sizeof(or_options_t));
   mock_options.ClientUseIPv4 = 0;
   mock_options.ClientUseIPv6 = 1;
-  mock_options.UseBridges = 0;
-
-  tt_int_op(reachable_addr_allows(&ipv4_addr, port, policy, 0, 0),
-            OP_EQ, 0);
-  tt_int_op(reachable_addr_allows(&ipv6_addr, port, policy, 0, 0),
-            OP_EQ, 1);
-  tt_int_op(reachable_addr_allows(&r_ipv4_addr, port, policy, 0, 0),
-            OP_EQ, 0);
-  tt_int_op(reachable_addr_allows(&r_ipv6_addr, port, policy, 0, 0),
-            OP_EQ, 0);
-
-  /* Test the function's address matching with ClientUseIPv4 0.
-   * This means "use IPv6" regardless of the other settings. */
-  memset(&mock_options, 0, sizeof(or_options_t));
-  mock_options.ClientUseIPv4 = 0;
-  mock_options.ClientUseIPv6 = 0;
   mock_options.UseBridges = 0;
 
   tt_int_op(reachable_addr_allows(&ipv4_addr, port, policy, 0, 0),
@@ -2417,9 +2413,8 @@ test_policies_fascist_firewall_choose_address(void *arg)
   CHECK_CHOSEN_ADDR_RN(fake_rs, fake_node, FIREWALL_DIR_CONNECTION, 1, 1,
                        ipv6_dir_ap);
 
-  /* In the default configuration (Auto / IPv6 off), bridge clients should
-   * use both IPv4 and IPv6, but only prefer IPv6 for bridges configured with
-   * an IPv6 address, regardless of ClientUseIPv6. (See above.) */
+  /* Bridge clients should respect ClientUseIPv6, despite their rocky
+   * history. */
   mock_options.ClientUseIPv6 = 0;
   mock_options.ClientPreferIPv6ORPort = -1;
   mock_options.ClientPreferIPv6DirPort = -1;
@@ -2436,8 +2431,8 @@ test_policies_fascist_firewall_choose_address(void *arg)
   /* Simulate the initialisation of fake_node.ipv6_preferred with a bridge
    * configured with an IPv6 address */
   fake_node.ipv6_preferred = 1;
-  CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_OR_CONNECTION, 0, 1, ipv6_or_ap);
-  CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_OR_CONNECTION, 1, 1, ipv6_or_ap);
+  CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_OR_CONNECTION, 0, 1, ipv4_or_ap);
+  CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_OR_CONNECTION, 1, 1, ipv4_or_ap);
   CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_DIR_CONNECTION, 0, 1,
                          ipv4_dir_ap);
   CHECK_CHOSEN_ADDR_NODE(fake_node, FIREWALL_DIR_CONNECTION, 1, 1,
@@ -2470,24 +2465,6 @@ test_policies_fascist_firewall_choose_address(void *arg)
   memset(&mock_options, 0, sizeof(or_options_t));
   mock_options.ClientUseIPv4 = 0;
   mock_options.ClientUseIPv6 = 1;
-  /* Simulate the initialisation of fake_node.ipv6_preferred */
-  fake_node.ipv6_preferred = reachable_addr_prefer_ipv6_orport(
-                                                                &mock_options);
-
-  CHECK_CHOSEN_ADDR_RN(fake_rs, fake_node, FIREWALL_OR_CONNECTION, 0, 1,
-                       ipv6_or_ap);
-  CHECK_CHOSEN_ADDR_RN(fake_rs, fake_node, FIREWALL_OR_CONNECTION, 1, 1,
-                       ipv6_or_ap);
-  CHECK_CHOSEN_ADDR_RN(fake_rs, fake_node, FIREWALL_DIR_CONNECTION, 0, 1,
-                       ipv6_dir_ap);
-  CHECK_CHOSEN_ADDR_RN(fake_rs, fake_node, FIREWALL_DIR_CONNECTION, 1, 1,
-                       ipv6_dir_ap);
-
-  /* Choose an address with ClientUseIPv4 0.
-   * This means "use IPv6" regardless of the other settings. */
-  memset(&mock_options, 0, sizeof(or_options_t));
-  mock_options.ClientUseIPv4 = 0;
-  mock_options.ClientUseIPv6 = 0;
   /* Simulate the initialisation of fake_node.ipv6_preferred */
   fake_node.ipv6_preferred = reachable_addr_prefer_ipv6_orport(
                                                                 &mock_options);

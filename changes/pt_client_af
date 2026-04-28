@@ -1,0 +1,3 @@
+  o Minor feature (bridge clients):
+    - Prohibit unsetting ClientUseIPv4/ClientUseIPv6 when using bridges over
+      pluggable transports (see MR 921).

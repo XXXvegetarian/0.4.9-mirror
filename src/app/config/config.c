@@ -4084,6 +4084,21 @@ options_validate_cb(const void *old_options_, void *options_, char **msg)
     return -1;
   }
 
+  if (options->ClientUseIPv4 == 0 && options->ClientUseIPv6 == 0) {
+    REJECT("ClientUseIPv4 0 and ClientUseIPv6 0 are incompatible.");
+  }
+
+  if (options->UseBridges == 1 && options->ClientTransportPlugin &&
+      (options->ClientUseIPv4 == 0 || !client_use_ipv6(options))) {
+    /* This shouldn't get triggered when ClientUseIPv6 != 0, as all the
+     * conditions that (will) imply it are contradictory with UseBridges 1. */
+    tor_asprintf(msg,
+      "ClientUseIPv%s must be set when UseBridges 1 and "
+      "ClientTransportPlugins are configured.",
+      options->ClientUseIPv4 == 0 ? "4" : "6");
+    return -1;
+  }
+
   return 0;
 }
 

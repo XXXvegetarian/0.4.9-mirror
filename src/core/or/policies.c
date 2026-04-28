@@ -316,12 +316,11 @@ parse_reachable_addresses(void)
                    "ReachableAddresses, ReachableORAddresses, or "
                    "ReachableDirAddresses reject all IPv4 addresses. "
                    "Tor will not connect using IPv4.");
-    } else if (reachable_addr_use_ipv6(options)
+    } else if (client_use_ipv6(options)
        && (policy_is_reject_star(reachable_or_addr_policy, AF_INET6, 0)
          || policy_is_reject_star(reachable_dir_addr_policy, AF_INET6, 0))) {
-          log_warn(LD_CONFIG, "You have configured tor to use or prefer IPv6 "
-                   "(or UseBridges 1), but "
-                   "ReachableAddresses, ReachableORAddresses, or "
+          log_warn(LD_CONFIG, "You have configured tor to use IPv6 "
+                   ", but ReachableAddresses, ReachableORAddresses, or "
                    "ReachableDirAddresses reject all IPv6 addresses. "
                    "Tor will not connect using IPv6.");
     }
@@ -404,7 +403,7 @@ addr_policy_permits_tor_addr(const tor_addr_t *addr, uint16_t port,
  *    - if ClientUseIPv4 is 0, or
  *      if pref_only and pref_ipv6 are both true;
  *  - return false for all IPv6 addresses:
- *    - if reachable_addr_use_ipv6() is 0, or
+ *    - if client_use_ipv6() is 0, or
  *    - if pref_only is true and pref_ipv6 is false.
  *
  * Return false if addr is NULL or tor_addr_is_null(), or if port is 0. */
@@ -432,7 +431,7 @@ reachable_addr_allows(const tor_addr_t *addr,
   /* Clients and Servers won't use IPv6 unless it's enabled (and in most
    * cases, IPv6 must also be preferred before it will be used). */
   if (tor_addr_family(addr) == AF_INET6 &&
-      (!reachable_addr_use_ipv6(options) || (pref_only && !pref_ipv6))) {
+      (!client_use_ipv6(options) || (pref_only && !pref_ipv6))) {
     return 0;
   }
 
@@ -440,22 +439,18 @@ reachable_addr_allows(const tor_addr_t *addr,
                                       firewall_policy);
 }
 
-/** Is this client configured to use IPv6?
- * Returns true if the client might use IPv6 for some of its connections
- * (including dual-stack and IPv6-only clients), and false if it will never
- * use IPv6 for any connections.
- * Use node_ipv6_or/dir_preferred() when checking a specific node and OR/Dir
- * port: it supports bridge client per-node IPv6 preferences.
+/** Are we configured to use IPv6 for "client" connections?
+ * This includes connections to directory servers, entry nodes, and
+ * bridges, but doesn't include the other connections made by relays.
+ * Returns false if IPv6 will never be used for these.
  */
 int
-reachable_addr_use_ipv6(const or_options_t *options)
+client_use_ipv6(const or_options_t *options)
 {
-  /* Clients use IPv6 if it's set, or they use bridges, or they don't use
-   * IPv4, or they prefer it.
-   * ClientPreferIPv6DirPort is deprecated, but check it anyway. */
-  return (options->ClientUseIPv6 == 1 || options->ClientUseIPv4 == 0 ||
-          options->ClientPreferIPv6ORPort == 1 ||
-          options->ClientPreferIPv6DirPort == 1 || options->UseBridges == 1);
+  /* This used to be implied by many options besides ClientUseIPv6.
+   * I'm leaving the function here in preparation for making
+   * ClientUseIPv6 an autobool. */
+  return options->ClientUseIPv6 == 1;
 }
 
 /** Do we prefer to connect to IPv6, ignoring ClientPreferIPv6ORPort and
@@ -471,7 +466,7 @@ reachable_addr_prefer_ipv6_impl(const or_options_t *options)
    If IPv4 is disabled, use IPv6.
    */
 
-  if (server_mode(options) || !reachable_addr_use_ipv6(options)) {
+  if (server_mode(options) || !client_use_ipv6(options)) {
     return 0;
   }
 

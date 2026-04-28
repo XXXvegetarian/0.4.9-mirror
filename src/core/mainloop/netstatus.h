@@ -14,6 +14,7 @@
 
 int net_is_disabled(void);
 int net_is_completely_disabled(void);
+int ipv6_is_completely_disabled(void);
 
 void note_user_activity(time_t now);
 void reset_user_activity(time_t now);

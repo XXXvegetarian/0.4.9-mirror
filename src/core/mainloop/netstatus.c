@@ -10,11 +10,13 @@
  **/
 
 #include "core/or/or.h"
+#include "core/or/policies.h"
 #include "core/mainloop/netstatus.h"
 #include "core/mainloop/mainloop.h"
 #include "core/mainloop/mainloop_state_st.h"
 #include "app/config/config.h"
 #include "feature/hibernate/hibernate.h"
+#include "feature/relay/routermode.h"
 
 #include "app/config/or_state_st.h"
 
@@ -34,6 +36,16 @@ int
 net_is_completely_disabled(void)
 {
   return get_options()->DisableNetwork || we_are_fully_hibernating();
+}
+
+/** Return true iff we should never make outbounds IPv6 connections. */
+int
+ipv6_is_completely_disabled(void)
+{
+  /* XXX: in the future it will be possible to completely disable IPv6
+   *      on relays too. */
+  const or_options_t *opts = get_options();
+  return !client_use_ipv6(opts) && !server_mode(opts);
 }
 
 /**

@@ -1,0 +1,4 @@
+  o Deprecated features (IPv6):
+    - Remove the implicit ClientUseIPv6 behavior. Clients will no longer make
+      any IPv6 connections with ClientUseIPv6 set, even if other options would
+      imply that.
