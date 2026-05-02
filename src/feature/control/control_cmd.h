@@ -101,6 +101,7 @@ STATIC hs_service_add_ephemeral_status_t add_onion_helper_add_service(
                              int pow_defenses_enabled,
                              uint32_t pow_queue_rate,
                              uint32_t pow_queue_burst,
+                             hs_circuit_id_protocol_t circuit_id_protocol,
                              smartlist_t *auth_clients_v3, char **address_out);
 
 STATIC control_cmd_args_t *control_cmd_parse_args(

@@ -392,6 +392,7 @@ hs_service_add_ephemeral(ed25519_secret_key_t *sk, smartlist_t *ports,
                          int pow_defenses_enabled,
                          uint32_t pow_queue_rate,
                          uint32_t pow_queue_burst,
+                         hs_circuit_id_protocol_t circuit_id_protocol,
                          smartlist_t *auth_clients_v3, char **address_out);
 int hs_service_del_ephemeral(const char *address);
 

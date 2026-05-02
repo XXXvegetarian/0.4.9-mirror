@@ -835,6 +835,7 @@ test_hs_control_add_onion_helper_add_service(void *arg)
             /*pow_defenses_enabled=*/1,
             /*pow_queue_rate=*/HS_CONFIG_V3_POW_QUEUE_RATE,
             /*pow_queue_burst=*/HS_CONFIG_V3_POW_QUEUE_BURST,
+            /*circuit_id_protocol=*/HS_CIRCUIT_ID_PROTOCOL_NONE,
             list_good, &address_out_good);
 
   service_good = find_service(global_map, &pk_good);
@@ -855,6 +856,7 @@ test_hs_control_add_onion_helper_add_service(void *arg)
             /*pow_defenses_enabled=*/1,
             /*pow_queue_rate=*/HS_CONFIG_V3_POW_QUEUE_RATE,
             /*pow_queue_burst=*/HS_CONFIG_V3_POW_QUEUE_BURST,
+            /*circuit_id_protocol=*/HS_CIRCUIT_ID_PROTOCOL_NONE,
             list_bad, &address_out_bad);
 
   service_bad = find_service(global_map, &pk_bad);

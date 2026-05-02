@@ -1582,6 +1582,7 @@ add_onion_helper_add_service(int hs_version,
                              int pow_defenses_enabled,
                              uint32_t pow_queue_rate,
                              uint32_t pow_queue_burst,
+                             hs_circuit_id_protocol_t circuit_id_protocol,
                              smartlist_t *auth_clients_v3, char **address_out)
 {
   hs_service_add_ephemeral_status_t ret;
@@ -1597,6 +1598,7 @@ add_onion_helper_add_service(int hs_version,
                                    pow_defenses_enabled,
                                    pow_queue_rate,
                                    pow_queue_burst,
+                                   circuit_id_protocol,
                                    auth_clients_v3, address_out);
     break;
   default:
@@ -1627,6 +1629,7 @@ static const char *add_onion_keywords[] = {
    "PoWDefensesEnabled",
    "PoWQueueRate",
    "PoWQueueBurst",
+   "ExportCircuitIDProtocol",
    "ClientAuth",
    "ClientAuthV3",
    NULL
@@ -1659,6 +1662,7 @@ handle_control_add_onion(control_connection_t *conn,
   int pow_defenses_enabled = HS_CONFIG_V3_POW_DEFENSES_DEFAULT;
   uint32_t pow_queue_rate = HS_CONFIG_V3_POW_QUEUE_RATE;
   uint32_t pow_queue_burst = HS_CONFIG_V3_POW_QUEUE_BURST;
+  hs_circuit_id_protocol_t circuit_id_protocol = HS_CIRCUIT_ID_PROTOCOL_NONE;
   const config_line_t *arg;
 
   for (arg = args->kwargs; arg; arg = arg->next) {
@@ -1700,6 +1704,25 @@ handle_control_add_onion(control_connection_t *conn,
                                                   0, UINT32_MAX, &ok, NULL);
       if (!ok) {
         control_write_endreply(conn, 512, "Invalid PoWQueueBurst");
+        goto out;
+      }
+    } else if (!strcasecmp(arg->key, "ExportCircuitIDProtocol")) {
+      int ok = 0;
+
+      /* Check
+       * src/features/hs/hs_config.c
+       * (helper_parse_circuit_id_protocol)
+       */
+      if (! strcasecmp(arg->value, "haproxy")) {
+        ok = 1;
+        circuit_id_protocol = HS_CIRCUIT_ID_PROTOCOL_HAPROXY;
+      } else if (! strcasecmp(arg->value, "none")) {
+        ok = 1;
+        circuit_id_protocol = HS_CIRCUIT_ID_PROTOCOL_NONE;
+      }
+
+      if (!ok) {
+        control_write_endreply(conn, 512, "Invalid ExportCircuitIDProtocol");
         goto out;
       }
     } else if (!strcasecmp(arg->key, "Flags")) {
@@ -1820,6 +1843,7 @@ handle_control_add_onion(control_connection_t *conn,
                                          pow_defenses_enabled,
                                          pow_queue_rate,
                                          pow_queue_burst,
+                                         circuit_id_protocol,
                                          auth_clients_v3, &service_id);
   port_cfgs = NULL; /* port_cfgs is now owned by the hs_service code. */
   auth_clients_v3 = NULL; /* so is auth_clients_v3 */

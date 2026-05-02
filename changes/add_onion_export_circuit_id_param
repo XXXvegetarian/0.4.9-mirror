@@ -1,0 +1,2 @@
+  o Minor features (control port):
+    - Added ExportCircuitIDProtocol parameter to control port command ADD_ONION
