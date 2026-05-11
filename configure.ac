@@ -1978,30 +1978,6 @@ if test "$tor_cv_dbl0_is_zero" != "no"; then
             [Define to 1 iff memset(0) sets doubles to 0.0])
 fi
 
-# And what happens when we malloc zero?
-AC_CACHE_CHECK([whether we can malloc(0) safely.], tor_cv_malloc_zero_works,
-[AC_RUN_IFELSE([AC_LANG_SOURCE(
-[[#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
-#ifdef HAVE_STDDEF_H
-#include <stddef.h>
-#endif
-int main (void) { return malloc(0)?0:1; }]])],
-       [tor_cv_malloc_zero_works=yes],
-       [tor_cv_malloc_zero_works=no],
-       [tor_cv_malloc_zero_works=cross])])
-
-if test "$tor_cv_malloc_zero_works" = "cross"; then
-  # Cross-compiling; let's hope that the target isn't raving mad.
-  AC_MSG_NOTICE([Cross-compiling: we'll assume that we need to check malloc() arguments for 0.])
-fi
-
-if test "$tor_cv_malloc_zero_works" = "yes"; then
-  AC_DEFINE([MALLOC_ZERO_WORKS], 1,
-            [Define to 1 iff malloc(0) returns a pointer])
-fi
-
 # whether we seem to be in a 2s-complement world.
 AC_CACHE_CHECK([whether we are using 2s-complement arithmetic], tor_cv_twos_complement,
 [AC_RUN_IFELSE([AC_LANG_SOURCE(
@@ -2089,7 +2065,7 @@ AS_CASE([$malloc],
           AC_MSG_ERROR([Unable to find tcmalloc requested by --with-malloc, $pkg_config_user_action, or set TCMALLOC_CFLAGS and TCMALLOC_LIBS.])
       fi
 
-      CFLAGS="$CFLAGS $TCMALLOC_CFLAGS"
+      CFLAGS="$CFLAGS $TCMALLOC_CFLAGS -DTOR_WITH_TCMALLOC=1"
       LIBS="$TCMALLOC_LIBS $LIBS"
   ],
 
@@ -2103,7 +2079,7 @@ AS_CASE([$malloc],
           AC_MSG_ERROR([Unable to find jemalloc requested by --with-malloc, $pkg_config_user_action, or set JEMALLOC_CFLAGS and JEMALLOC_LIBS.])
       fi
 
-      CFLAGS="$CFLAGS $JEMALLOC_CFLAGS"
+      CFLAGS="$CFLAGS $JEMALLOC_CFLAGS -DTOR_WITH_JEMALLOC=1"
       LIBS="$JEMALLOC_LIBS $LIBS"
       using_custom_malloc=yes
   ],
@@ -2130,6 +2106,36 @@ fi
 if test "$using_custom_malloc" = "yes"; then
   # Tell the C compiler not to use the system allocator functions.
   TOR_CHECK_CFLAGS([-fno-builtin-malloc -fno-builtin-realloc -fno-builtin-calloc -fno-builtin-free])
+fi
+
+# And what happens when we malloc zero?
+AC_CACHE_CHECK([whether we can malloc(0) safely.], tor_cv_malloc_zero_works,
+[AC_RUN_IFELSE([AC_LANG_SOURCE(
+[[#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#ifdef HAVE_STDDEF_H
+#include <stddef.h>
+#endif
+#ifdef TOR_WITH_TCMALLOC
+#include <gperftools/tcmalloc.h>
+#endif
+#ifdef TOR_WITH_JEMALLOC
+#include <jemalloc/jemalloc.h>
+#endif
+int main (void) { return malloc(0)?0:1; }]])],
+       [tor_cv_malloc_zero_works=yes],
+       [tor_cv_malloc_zero_works=no],
+       [tor_cv_malloc_zero_works=cross])])
+
+if test "$tor_cv_malloc_zero_works" = "cross"; then
+  # Cross-compiling; let's hope that the target isn't raving mad.
+  AC_MSG_NOTICE([Cross-compiling: we'll assume that we need to check malloc() arguments for 0.])
+fi
+
+if test "$tor_cv_malloc_zero_works" = "yes"; then
+  AC_DEFINE([MALLOC_ZERO_WORKS], 1,
+            [Define to 1 iff malloc(0) returns a pointer])
 fi
 
 # By default, we're going to assume we don't have mlockall()
