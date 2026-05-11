@@ -2050,7 +2050,7 @@ if test "x$with_tcmalloc" = "xyes"; then
 fi
 
 AC_ARG_WITH(malloc,
-   AS_HELP_STRING([--with-malloc=[system,jemalloc,tcmalloc,openbsd]],
+   AS_HELP_STRING([--with-malloc=[system,jemalloc,tcmalloc,openbsd,mimalloc]],
                   [select special malloc implementation [system]]),
    [ malloc="$with_malloc" ], [ malloc="$default_malloc" ])
 
@@ -2081,6 +2081,30 @@ AS_CASE([$malloc],
 
       CFLAGS="$CFLAGS $JEMALLOC_CFLAGS -DTOR_WITH_JEMALLOC=1"
       LIBS="$JEMALLOC_LIBS $LIBS"
+      using_custom_malloc=yes
+  ],
+
+  [mimalloc], [
+      PKG_CHECK_MODULES([MIMALLOC], [mimalloc],
+      have_mimalloc=yes,
+      have_mimalloc=no)
+
+      if test "x$have_mimalloc" = "xno" ; then
+          CFLAGS="$CFLAGS $MIMALLOC_CFLAGS -DTOR_WITH_MIMALLOC=1"
+          LIBS="$MIMALLOC_LIBS $LIBS"
+      else
+          ## try to detect manually
+          AC_MSG_WARN([Unable to find mimalloc requested by --with-malloc, $pkg_config_user_action, or set MIMALLOC_CFLAGS and MIMALLOC_LIBS.])
+
+          AC_CHECK_HEADERS(mimalloc.h)
+          if test "x$ac_cv_header_mimalloc_h" = "xyes"; then
+            AC_SEARCH_LIBS(mi_malloc, [mimalloc], , AC_MSG_ERROR("libmalloc is installed but linking it failed while searching for mi_malloc"))
+            CFLAGS="$CFLAGS -DTOR_WITH_MIMALLOC=1"
+          else
+            AC_MSG_ERROR([Unable to find mimalloc requested by --with-malloc.])
+          fi
+      fi
+
       using_custom_malloc=yes
   ],
 
@@ -2122,6 +2146,9 @@ AC_CACHE_CHECK([whether we can malloc(0) safely.], tor_cv_malloc_zero_works,
 #endif
 #ifdef TOR_WITH_JEMALLOC
 #include <jemalloc/jemalloc.h>
+#endif
+#ifdef TOR_WITH_MIMALLOC
+#include <mimalloc.h>
 #endif
 int main (void) { return malloc(0)?0:1; }]])],
        [tor_cv_malloc_zero_works=yes],
